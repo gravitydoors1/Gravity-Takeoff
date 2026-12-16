@@ -435,6 +435,25 @@ var TK_PAIRS  = [ { i:48, c:'40', l:'4/0' }, { i:60, c:'50', l:'5/0' }, { i:72, 
 var TK_HEIGHTS = [ { i:80, c:'68', l:'6/8' }, { i:84, c:'70', l:'7/0' }, { i:96, c:'80', l:'8/0' } ];
 var TK_TYPES = [ { c:'single', l:'Single' }, { c:'closet', l:'Closet pair' }, { c:'pair', l:'Active pair' },
                  { c:'pocket', l:'Pocket' }, { c:'fire', l:'Fire' } ];
+/* FIX172 - Andy, 16 Dec 2026: "When you choose the closet pair needs to bring
+   up the choice of either bypass or bifold doors." His button: "Hinged, Bypass,
+   Bifold". And: "When you're buying bifold doors you would purchase two but
+   when you're purchasing a like 50 double door that is just one unit when
+   you're ordering bypass [doors] that is just one unit as well we also need to
+   have an additional question if the bypass is chosen if hardware is requested
+   which is the Johnson 100 track hardware."
+   Codel's words, read off his Estimate_Lines (16 Dec): a bypass is the pair's
+   own part (PR84016068) with "Cup Pull Bore,Track = Track & Hardware" - no
+   hand, no jamb; the one Johnson line reads "Track = Johnson 1500" (he said
+   100 - told him, 1500 is what Codel printed); none reads "Track = No Track".
+   A bifold is its own line - "BIFOLD,3/0x,6/7,Primed,Shaker,8401BF" - half
+   the opening each, bought as two; widths 2/0, 2/6, 3/0, and 6/7 is the only
+   bifold height on any of his lines. */
+var TK_CLOSETS = [ { c:'hinged', l:'Hinged' }, { c:'bypass', l:'Bypass' }, { c:'bifold', l:'Bifold' } ];
+var TK_TRACKS = [ { c:'johnson', l:'Johnson track', codel:'Track = Johnson 1500' }, { c:'none', l:'No track', codel:'Track = No Track' } ];
+var TK_BIFOLD_HALF = { 48:{ i:24, c:'20', l:'2/0' }, 60:{ i:30, c:'26', l:'2/6' }, 72:{ i:36, c:'30', l:'3/0' } };
+var TK_BIFOLD_H = { 80:{ l:'6/7', i:79 } };   /* 7/0 and 8/0: not on any of his lines - flagged to check, never guessed */
+var TK_BYPASS_BORE = 'Cup Pull Bore';         /* on nearly every bypass he has bought - shown as his usual, to check */
 /* FIX170 (Andy, 16 Dec 2026): "Change the labels to Bedroom, Bath, Closet,
    Master, Laundry, Pantry, Office, Hall, Linen, Garage, Fire, Man, Bonus,
    Utility, Basement, 1, 2, 3 in alphabetical order." The words A to Z, the
@@ -565,7 +584,7 @@ function tkBlankHouse(){
 function tkBlankDoor(house){
   house = house || {};
   var d = { room:'', type:'single', w:null, h:Number(house.height) || 96, hand:'',
-            jamb:'4-9/16', jambC:null, meas:{ w:null, h:null } };
+            jamb:'4-9/16', jambC:null, closet:'', track:'', meas:{ w:null, h:null } };
   return tkJambPut(d, house.jamb || '4-9/16');
 }
 function tkStyleOf(house){
@@ -576,14 +595,28 @@ function tkStyleWord(code){ for(var k = 0; k < TK_STYLES.length; k++) if(TK_STYL
 function tkMatName(c){ for(var k = 0; k < TK_MATERIALS.length; k++) if(TK_MATERIALS[k].c === c) return TK_MATERIALS[k].l; return c; }
 function tkHingeOf(house){ return String(house.hingeOther || '').trim() || house.hinge || 'Black'; }
 function tkNeedsHand(type){ return type === 'single' || type === 'pair' || type === 'fire'; }
+/* PURE. FIX172 - which closet pair: 'hinged', 'bypass', 'bifold', or '' not picked. */
+function tkClosetOf(d){ return d && d.type === 'closet' ? String(d.closet || '') : ''; }
+function tkClosetBy(c){ for(var k = 0; k < TK_CLOSETS.length; k++) if(TK_CLOSETS[k].c === c) return TK_CLOSETS[k]; return null; }
+function tkTrackBy(c){ for(var k = 0; k < TK_TRACKS.length; k++) if(TK_TRACKS[k].c === c) return TK_TRACKS[k]; return null; }
+/* PURE. A pocket, a bypass and a bifold have no jamb on Codel's line. */
+function tkNoJamb(d){ return !!d && (d.type === 'pocket' || tkClosetOf(d) === 'bypass' || tkClosetOf(d) === 'bifold'); }
+/* PURE. The two bifold doors for a closet opening: half the width each, and
+   the height Codel sells for that opening when it is known. */
+function tkBifold(d){
+  var half = TK_BIFOLD_HALF[Number(d && d.w)] || null, hh = TK_BIFOLD_H[Number(d && d.h)] || null, h = tkHeightBy(Number(d && d.h));
+  return { half:half, hl:hh ? hh.l : (h ? h.l : '?'), known:!!hh };
+}
 
 /* PURE. What is still missing before this door can go on the list. */
 function tkMissing(d){
   if(!d) return 'a door';
+  if(d.type === 'closet' && !tkClosetBy(d.closet)) return 'hinged, bypass or bifold';
   if(!d.w || !tkWidthBy(Number(d.w), d.type)) return 'the width';
+  if(tkClosetOf(d) === 'bypass' && !tkTrackBy(d.track)) return 'the bypass hardware (Johnson track, or no track)';
   if(tkNeedsHand(d.type) && d.hand !== 'L' && d.hand !== 'R') return 'the hand';
   if(!tkHeightBy(Number(d.h))) return 'the height';
-  if(d.type !== 'pocket' && d.jamb === 'custom' && !tkJambOk(d.jambC)) return 'the custom jamb size (' + TK_JAMB_MIN + '" to ' + TK_JAMB_MAX + '")';
+  if(!tkNoJamb(d) && d.jamb === 'custom' && !tkJambOk(d.jambC)) return 'the custom jamb size (' + TK_JAMB_MIN + '" to ' + TK_JAMB_MAX + '")';
   return '';
 }
 /* PURE. FIX171 - has anything been picked for this door yet? A blank door
@@ -604,23 +637,37 @@ function tkOpenDoor(editAt, cur, n){
 function tkCode(house, d){
   var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h));
   if(!w || !h) return '';
+  if(tkClosetOf(d) === 'bifold') return 'BIFOLD';   /* FIX172: Codel's own item word on a bifold line - it carries no part number */
   return String(house.material || 'PR') + tkStyleOf(house) + (d.type === 'fire' ? '20M' : '') + w.c + h.c;
 }
 /* PURE. The swing code the estimate draws (EST_SWINGS). */
 function tkSwing(d){
   if(d.type === 'pocket') return 'POCKET';
+  if(tkClosetOf(d) === 'bypass') return 'BYPASS';
+  if(tkClosetOf(d) === 'bifold') return 'BIFOLD';
   if(d.type === 'closet') return 'BA';
   if(d.hand !== 'L' && d.hand !== 'R') return '';
   return d.hand + 'H' + (d.type === 'pair' ? 'A' : '');
 }
 function tkJambText(d){
-  if(d.type === 'pocket') return '';
+  if(tkNoJamb(d)) return '';
   return d.jamb === 'custom' ? 'custom ' + tkFrac(d.jambC) : d.jamb;
 }
 /* PURE. The line's words, in Codel's own order and wording, so the quote
    that comes back reads the same way. */
 function tkDesc(house, d){
   var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h)), st = tkStyleOf(house);
+  /* FIX172: Codel's bypass and bifold lines, in Codel's order */
+  if(tkClosetOf(d) === 'bypass'){
+    var tr = tkTrackBy(d.track);
+    return [(w ? w.l : '?') + 'x', h ? h.l : '?', tkMatName(house.material)].concat(tkStyleWord(st) ? [tkStyleWord(st)] : [])
+      .concat([st, TK_BYPASS_BORE, tr ? tr.codel : 'Track = ?', 'Comment/Room ' + (d.room || 'None Assigned')]).join(',');
+  }
+  if(tkClosetOf(d) === 'bifold'){
+    var bf = tkBifold(d);
+    return [(bf.half ? bf.half.l : '?') + 'x', bf.hl, tkMatName(house.material)].concat(tkStyleWord(st) ? [tkStyleWord(st)] : [])
+      .concat([st + 'BF', 'Comment/Room ' + (d.room || 'None Assigned')]).join(',');
+  }
   var p = [(w ? w.l : '?') + 'x', h ? h.l : '?', tkMatName(house.material)];
   if(tkStyleWord(st)) p.push(tkStyleWord(st));
   p.push(st);
@@ -642,10 +689,15 @@ function tkNotes(house, d){
   var m = d.meas || {}, bits = [];
   if(m.w !== null && m.w !== undefined) bits.push('opening ' + tkFrac(m.w) + (m.h ? ' x ' + tkFrac(m.h) : '') + '"');
   else if(m.h) bits.push('opening height ' + tkFrac(m.h) + '"');
+  if(tkClosetOf(d) === 'bifold'){
+    var bf = tkBifold(d);
+    bits.push('bifold: 2 doors of ' + (bf.half ? bf.half.l : '?') + ' for the ' + ((tkWidthBy(Number(d.w), d.type) || {}).l || '?') + ' opening' +
+              (bf.known ? '' : ' - check the bifold height with Codel (opening ' + bf.hl + ')'));
+  }
   return 'House takeoff ' + (house.date || '') + (bits.length ? ' - ' + bits.join(', ') : '');
 }
 function tkLine(house, d){
-  return { source:'Takeoff', productId:tkCode(house, d), description:tkDesc(house, d), qty:1, uom:'EA',
+  return { source:'Takeoff', productId:tkCode(house, d), description:tkDesc(house, d), qty:tkClosetOf(d) === 'bifold' ? 2 : 1, uom:'EA',
            unitCost:'', category:'Doors', swing:tkSwing(d), notes:tkNotes(house, d) };
 }
 /* PURE. FIX170 - the room buttons stack. Andy, 16 Dec 2026: "If I can stack
@@ -684,7 +736,11 @@ function tkRoomName(base, doors){
 function tkDoorText(house, d){
   var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h)), t = '';
   for(var k = 0; k < TK_TYPES.length; k++) if(TK_TYPES[k].c === d.type) t = TK_TYPES[k].l;
-  var hand = d.type === 'closet' ? 'both active' : d.type === 'pocket' ? '' :
+  var cz = tkClosetOf(d), tr = tkTrackBy(d.track), bf = cz === 'bifold' ? tkBifold(d) : null;
+  if(cz === 'bypass') t = 'Bypass';
+  if(cz === 'bifold') t = 'Bifold';
+  var hand = cz === 'bypass' ? (tr ? tr.l.toLowerCase() : 'track not picked') : cz === 'bifold' ? 'two ' + (bf.half ? bf.half.l : '?') + ' doors' :
+             d.type === 'closet' ? 'both active' : d.type === 'pocket' ? '' :
              (d.hand === 'L' ? 'left' : 'right') + (d.type === 'pair' ? ' active' : '');
   return (w ? w.l : '?') + ' x ' + (h ? h.l : '?') + ' ' + t.toLowerCase() + (hand ? ', ' + hand : '') +
          (tkJambText(d) ? ', ' + tkJambText(d) + ' jamb' : '');
@@ -719,12 +775,12 @@ var TK_SHEET_KIND = { single:'Single', fire:'Fire - 20 Min Fire Rated, Self-Clos
    shown as his usual, to check, never as something the takeoff measured */
 var TK_SHEET_USUAL = 'Primed Finger Joint jamb, Mortise Radius edge, Full Lip Radius strike';
 function tkSheetHand(d){
-  if(d.type === 'pocket') return '';
+  if(d.type === 'pocket' || tkClosetOf(d) === 'bypass' || tkClosetOf(d) === 'bifold') return '';
   if(d.type === 'closet') return 'Both Active';
   return (d.hand === 'L' ? 'L-H' : d.hand === 'R' ? 'R-H' : '?') + (d.type === 'pair' ? ' Active' : '') + ' Inswing';
 }
 function tkSheetJamb(d){
-  if(d.type === 'pocket') return '';
+  if(tkNoJamb(d)) return '';
   return d.jamb === 'custom' ? 'Custom Jamb Size = ' + tkFrac(d.jambC) + '-in' : d.jamb + '-in';
 }
 /* PURE. The sheet: who and where, what is the same on every door, then one row
@@ -733,12 +789,20 @@ function tkSheetJamb(d){
 function tkSheet(house, doors){
   doors = doors || [];
   var kinds = TK_TYPES.map(function(t){ return t.c; });
+  var subs = ['hinged', 'bypass', 'bifold'];
   var rows = doors.map(function(d, i){
-    var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h));
-    return { i:i, n:i + 1, code:tkCode(house, d), size:(w ? w.l : '?') + ' x ' + (h ? h.l : '?'),
-             kind:TK_SHEET_KIND[d.type] || d.type, hand:tkSheetHand(d), jamb:tkSheetJamb(d),
+    var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h)), cz = tkClosetOf(d);
+    var size = (w ? w.l : '?') + ' x ' + (h ? h.l : '?'), kind = TK_SHEET_KIND[d.type] || d.type;
+    if(cz === 'bypass'){ var tr = tkTrackBy(d.track); kind = 'Bypass - one unit, ' + TK_BYPASS_BORE + ' (your usual - check it), ' + (tr ? tr.codel : 'Track = ?'); }
+    if(cz === 'bifold'){
+      var bf = tkBifold(d);
+      size = '2 x ' + (bf.half ? bf.half.l : '?') + ' x ' + bf.hl;
+      kind = 'Bifold - buy 2, ' + tkStyleOf(house) + 'BF, for the ' + (w ? w.l : '?') + ' opening' + (bf.known ? '' : ' - check the bifold height with Codel');
+    }
+    return { i:i, n:i + 1, code:tkCode(house, d), size:size,
+             kind:kind, hand:tkSheetHand(d), jamb:tkSheetJamb(d),
              room:String(d.room || '').trim() || 'None Assigned', keyed:!!d.keyed,
-             _k:kinds.indexOf(d.type), _w:Number(d.w) || 0, _h:Number(d.h) || 0 };
+             _k:kinds.indexOf(d.type) * 10 + Math.max(0, subs.indexOf(cz)), _w:Number(d.w) || 0, _h:Number(d.h) || 0 };
   });
   rows.sort(function(a, b){
     return (a._k - b._k) || (a._w - b._w) || (a._h - b._h) || (a.hand < b.hand ? -1 : a.hand > b.hand ? 1 : 0) ||
@@ -746,10 +810,18 @@ function tkSheet(house, doors){
   });
   var say = { single:['single', 'singles'], closet:['closet pair', 'closet pairs'], pair:['active pair', 'active pairs'],
               pocket:['pocket', 'pockets'], fire:['fire door', 'fire doors'] };
-  var counts = TK_TYPES.map(function(t){
+  var counts = [];
+  TK_TYPES.forEach(function(t){
+    if(t.c === 'closet'){
+      [['hinged', 'closet pair', 'closet pairs'], ['bypass', 'bypass', 'bypasses'], ['bifold', 'bifold closet (2 doors each)', 'bifold closets (2 doors each)']].forEach(function(z){
+        var cc = doors.filter(function(d){ return d.type === 'closet' && (tkClosetOf(d) || 'hinged') === z[0]; }).length;
+        if(cc) counts.push(cc + ' ' + z[cc === 1 ? 1 : 2]);
+      });
+      return;
+    }
     var c = doors.filter(function(d){ return d.type === t.c; }).length;
-    return c ? c + ' ' + (say[t.c] ? say[t.c][c === 1 ? 0 : 1] : t.l) : '';
-  }).filter(Boolean);
+    if(c) counts.push(c + ' ' + (say[t.c] ? say[t.c][c === 1 ? 0 : 1] : t.l));
+  });
   var st = tkStyleOf(house), anySingle = doors.some(function(d){ return d.type === 'single'; });
   var common = [
     'Material: ' + tkMatName(house.material),
@@ -781,6 +853,7 @@ function tkSheetText(s){
 function tkLineFacts(L){
   var desc = String((L && L.description) || '');
   var code = String((L && L.productId) || '').toUpperCase().replace(/\s+/g, '').replace(/EC(?=\d{4}$)/, '');
+  if(!code && /^\s*(MOLDED)?BIFOLD\s*,/i.test(desc)) code = 'BIFOLD';   /* FIX172: Codel's bifold lines carry no part number */
   var jm = /Custom Jamb Size\s*=\s*([\d\- \/]+?)\s*-?\s*in/i.exec(desc), jamb = '';
   if(jm) jamb = 'custom ' + tkFrac(tkInches(jm[1].replace(/\s+/g, ' ').trim()));
   else { var js = /(\d+-\d+\/\d+)\s*-\s*in\b/i.exec(desc); if(js) jamb = js[1]; }
@@ -799,8 +872,11 @@ function tkCheck(lines){
   var tk = [], cd = [];
   (lines || []).forEach(function(L){
     if(!L) return;
-    if(L.source === 'Takeoff') tk.push({ line:L, f:tkLineFacts(L) });
-    else if(L.source === 'Codel' && L.productId && String(L.productId).toUpperCase() !== 'FREIGHT'){
+    if(L.source === 'Takeoff'){
+      var tn = Math.max(1, Math.min(50, Math.round(Number(L.qty) || 1)));   /* FIX172: a bifold closet is two doors */
+      for(var tq = 0; tq < tn; tq++) tk.push({ line:L, f:tkLineFacts(L) });
+    }
+    else if(L.source === 'Codel' && (L.productId || /^\s*(MOLDED)?BIFOLD\s*,/i.test(String(L.description || ''))) && String(L.productId).toUpperCase() !== 'FREIGHT'){
       var n = Math.max(1, Math.min(50, Math.round(Number(L.qty) || 1)));
       for(var k = 0; k < n; k++) cd.push({ line:L, f:tkLineFacts(L), used:false });
     }
@@ -853,6 +929,7 @@ function tkExportText(house, doors){
   var ds = (doors || []).map(function(d){
     var m = d.meas || {};
     return { room:d.room || '', type:d.type, w:d.w, h:d.h, hand:d.hand || '', jamb:d.jamb, jambC:d.jambC === undefined ? null : d.jambC,
+             closet:d.type === 'closet' ? (d.closet || '') : '', track:tkClosetOf(d) === 'bypass' ? (d.track || '') : '',
              meas:{ w:m.w === undefined ? null : m.w, h:m.h === undefined ? null : m.h } };
   });
   return TK_SEND_HEAD + '\n' + JSON.stringify({ n:ds.length, house:h, doors:ds });
@@ -892,14 +969,24 @@ function tkImportText(text){
   for(var i = 0; i < o.doors.length; i++){
     var x = o.doors[i] || {}, say = 'Door ' + (i + 1) + (x.room ? ' (' + str(x.room, TK_ROOM_MAX) + ')' : '') + ': ';
     if(!TK_TYPES.some(function(t){ return t.c === x.type; })) return { ok:false, why:say + 'the kind of door is not one OPS knows.' };
-    var d = { room:str(x.room, TK_ROOM_MAX), type:x.type, w:Number(x.w), h:Number(x.h), hand:'', jamb:'4-9/16', jambC:null, meas:{ w:null, h:null } };
+    var d = { room:str(x.room, TK_ROOM_MAX), type:x.type, w:Number(x.w), h:Number(x.h), hand:'', jamb:'4-9/16', jambC:null, closet:'', track:'', meas:{ w:null, h:null } };
+    /* FIX172: a closet pair says hinged, bypass or bifold; a paste from before
+       FIX172 has no word for it - those were all hinged, so that is what they stay */
+    if(d.type === 'closet'){
+      d.closet = x.closet === undefined ? 'hinged' : x.closet;
+      if(!tkClosetBy(d.closet)) return { ok:false, why:say + 'the closet pair is not hinged, bypass or bifold.' };
+      if(d.closet === 'bypass'){
+        if(!tkTrackBy(x.track)) return { ok:false, why:say + 'the bypass does not say Johnson track or no track.' };
+        d.track = x.track;
+      }
+    }
     if(!tkWidthBy(d.w, d.type)) return { ok:false, why:say + 'the width is not one of the width buttons for that kind of door.' };
     if(!tkHeightBy(d.h)) return { ok:false, why:say + 'the height is not 6/8, 7/0 or 8/0.' };
     if(tkNeedsHand(d.type)){
       if(x.hand !== 'L' && x.hand !== 'R') return { ok:false, why:say + 'it has no hand.' };
       d.hand = x.hand;
     }
-    if(d.type !== 'pocket'){
+    if(!tkNoJamb(d)){
       if(x.jamb === 'custom'){
         if(!tkJambOk(x.jambC)) return { ok:false, why:say + 'the custom jamb is not a size between ' + TK_JAMB_MIN + '" and ' + TK_JAMB_MAX + '".' };
         d.jamb = 'custom'; d.jambC = Math.round(Number(x.jambC) * 16) / 16;
@@ -920,6 +1007,14 @@ TK.cur = tkBlankDoor(TK.house);
 function tkSave(){
   try { localStorage.setItem(TK_KEY, JSON.stringify({ house:TK.house, doors:TK.doors, cur:TK.cur, editAt:TK.editAt, done:TK.done, fixIn:true })); }
   catch(e){}
+  tkPipPaint();
+}
+/* FIX172: the Takeoff tab's pip - how many doors the saved takeoff holds */
+function tkPipPaint(){
+  var p = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('tkPip') : null;
+  if(!p) return;
+  var n = TK.doors ? TK.doors.length : 0;
+  p.hidden = !n; p.textContent = n ? String(n) : '';
 }
 function tkLoad(){
   try {
@@ -930,6 +1025,9 @@ function tkLoad(){
       TK.cur = s.cur || tkBlankDoor(TK.house);
       TK.editAt = Number(s.editAt) >= 0 ? Number(s.editAt) : -1;
       TK.done = s.done || '';
+      /* FIX172: a closet pair saved before FIX172 was a hinged pair - it stays one */
+      TK.doors.forEach(function(x){ if(x && x.type === 'closet' && x.closet === undefined) x.closet = 'hinged'; });
+      if(TK.cur && TK.cur.type === 'closet' && TK.cur.closet === undefined) TK.cur.closet = 'hinged';
       /* FIX171: before it, Fix took the door OFF the list while it was being
          fixed. A takeoff saved that way gets the door put back where it was,
          still open for its fix - so the door Andy was stuck on comes back. */
@@ -981,6 +1079,8 @@ function tkBuild(){
       '<div class="tkrow"><span class="tklbl">Room</span><input class="fin" id="tk_room" autocomplete="off" placeholder="Tap to build it - Master, then Closet - or type it">' +
         '<div class="tkchips" id="tkg_room" style="margin-top:7px"></div></div>' +
       '<div class="tkrow"><span class="tklbl">Kind of door</span><div class="tkchips" id="tkg_type"></div></div>' +
+      '<div class="tkrow" id="tkClosetRow" hidden><span class="tklbl">Closet pair <em>hinged and bypass are one unit; a bifold is two doors, half the opening each</em></span><div class="tkchips" id="tkg_closet"></div></div>' +
+      '<div class="tkrow" id="tkTrackRow" hidden><span class="tklbl">Bypass hardware <em>track and hardware with it?</em></span><div class="tkchips" id="tkg_track"></div></div>' +
       '<div class="tkrow"><span class="tklbl">Measure <em>optional &mdash; tap a box, press the tape</em></span>' +
         '<div class="tkmeas"><label>Opening width<input class="fin" id="tk_mw" data-m="w" autocomplete="off"></label>' +
         '<label>Opening height<input class="fin" id="tk_mh" data-m="h" autocomplete="off"></label></div>' +
@@ -1053,7 +1153,12 @@ function tkPaint(){
   }).join(''));
   var handRow = $('#tkHandRow'), jambRow = $('#tkJambRow');
   if(handRow) handRow.hidden = !tkNeedsHand(d.type);
-  if(jambRow) jambRow.hidden = d.type === 'pocket';
+  if(jambRow) jambRow.hidden = tkNoJamb(d);
+  var clRow = $('#tkClosetRow'), trRow = $('#tkTrackRow');
+  if(clRow) clRow.hidden = d.type !== 'closet';
+  if(trRow) trRow.hidden = tkClosetOf(d) !== 'bypass';
+  set('tkg_closet', TK_CLOSETS.map(function(c){ return tkChip('closet', c.c, esc(c.l), tkClosetOf(d) === c.c); }).join(''));
+  set('tkg_track', TK_TRACKS.map(function(t){ return tkChip('track', t.c, esc(t.l), d.track === t.c); }).join(''));
   var act = d.type === 'pair' ? 'A' : '';
   set('tkg_hand', ['L', 'R'].map(function(x){
     var code = x + 'H' + act, pic = (typeof swingSvg_ === 'function') ? swingSvg_(code, 46) : '';
@@ -1143,8 +1248,11 @@ function tkMeasSay(){
   if(m.h) bits.push(tkHeightFor(m.h).why);
   el.innerHTML = bits.join('<br>');
 }
-function tkOpen(){
-  if(typeof EST !== 'undefined' && EST.mode && EST.mode !== 'estimate') return;
+function tkOpen(force){
+  /* the House takeoff button is only on a plain estimate; the Takeoff tab
+     (FIX172) opens it from anywhere - Put them on the estimate still says
+     "Open Build an estimate first" when an order or stock order is open */
+  if(!force && typeof EST !== 'undefined' && EST.mode && EST.mode !== 'estimate') return;
   tkLoad(); tkBuild();
   var p = $('#tkPanel'); if(!p) return;
   p.hidden = false;
@@ -1193,10 +1301,13 @@ function tkPick(g, v){
   }
   else if(g === 'type'){
     d.type = v;
+    if(v !== 'closet'){ d.closet = ''; d.track = ''; }
     if(d.w && !tkWidthBy(Number(d.w), v)) d.w = null;
     if(!tkNeedsHand(v)) d.hand = '';
     if(d.meas && d.meas.w){ var sw = tkWidthFor(d.meas.w, v).w; if(sw) d.w = sw.i; }
   }
+  else if(g === 'closet'){ d.closet = v; if(v !== 'bypass') d.track = ''; }   /* FIX172 */
+  else if(g === 'track') d.track = v;
   else if(g === 'w') d.w = Number(v);         /* FIX171: picks it - Submit adds the door */
   else if(g === 'hand') d.hand = v;
   else if(g === 'h') d.h = Number(v);
@@ -1507,6 +1618,7 @@ function tkDocKey(ev){
     else try { t.blur(); } catch(e){}
   } else if(t.id === 'tk_styleother' || t.id === 'tk_hingeother' || t.id === 'tk_jambc'){ tkPaint(); }
 }
+try { tkLoad(); tkPipPaint(); } catch(e){}   /* FIX172: the Takeoff tab's pip from the start */
 document.addEventListener('click', tkDocClick);
 document.addEventListener('input', tkDocInput);
 document.addEventListener('keydown', tkDocKey);
