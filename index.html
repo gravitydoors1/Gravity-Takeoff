@@ -432,8 +432,14 @@ var TK_PAIRS  = [ { i:48, c:'40', l:'4/0' }, { i:60, c:'50', l:'5/0' }, { i:72, 
 var TK_HEIGHTS = [ { i:80, c:'68', l:'6/8' }, { i:84, c:'70', l:'7/0' }, { i:96, c:'80', l:'8/0' } ];
 var TK_TYPES = [ { c:'single', l:'Single' }, { c:'closet', l:'Closet pair' }, { c:'pair', l:'Active pair' },
                  { c:'pocket', l:'Pocket' }, { c:'fire', l:'Fire' } ];
-var TK_ROOMS = ['Bedroom', 'Bath', 'Closet', 'Master', 'Master bath', 'Master closet', 'Laundry', 'Pantry',
-                'Office', 'Hall', 'Linen', 'Garage', 'Utility', 'Bonus', 'Basement'];
+/* FIX170 (Andy, 16 Dec 2026): "Change the labels to Bedroom, Bath, Closet,
+   Master, Laundry, Pantry, Office, Hall, Linen, Garage, Fire, Man, Bonus,
+   Utility, Basement, 1, 2, 3 in alphabetical order." The words A to Z, the
+   numbers after them - a number goes on the end of a name (Bedroom 2). They
+   STACK - see tkRoomTap - so Master bath and Master closet are two taps now. */
+var TK_ROOMS = ['Basement', 'Bath', 'Bedroom', 'Bonus', 'Closet', 'Fire', 'Garage', 'Hall', 'Laundry', 'Linen',
+                'Man', 'Master', 'Office', 'Pantry', 'Utility', '1', '2', '3'];
+var TK_ROOM_MAX = 60;   /* the most the phone app's paste carries (tkImportText) */
 var TK_HINGES = ['Black', 'Satin Nickel'];
 
 /* PURE. What the tape, the laser (or a thumb) typed, in inches: 33, 33.5,
@@ -624,6 +630,29 @@ function tkNotes(house, d){
 function tkLine(house, d){
   return { source:'Takeoff', productId:tkCode(house, d), description:tkDesc(house, d), qty:1, uom:'EA',
            unitCost:'', category:'Doors', swing:tkSwing(d), notes:tkNotes(house, d) };
+}
+/* PURE. FIX170 - the room buttons stack. Andy, 16 Dec 2026: "If I can stack
+   the room locations I could make up the combinations I need such as Master
+   Closet. Hit Master then Closet but it currently just changes the location."
+   A tap puts the word on the END of the name, in the order tapped; a word the
+   name already has comes back OUT, so a wrong tap is undone by tapping it
+   again. Words match whole and in any case, so a typed "master closet" counts.
+   A word that would take the name past TK_ROOM_MAX is not added (null). */
+function tkRoomTap(room, word){
+  var w = String(word == null ? '' : word).trim();
+  var parts = String(room == null ? '' : room).trim().split(/\s+/).filter(function(p){ return p !== ''; });
+  if(!w) return parts.join(' ');
+  var lw = w.toLowerCase();
+  var kept = parts.filter(function(p){ return p.toLowerCase() !== lw; });
+  if(kept.length !== parts.length) return kept.join(' ');
+  var out = parts.concat([w]).join(' ');
+  return out.length > TK_ROOM_MAX ? null : out;
+}
+/* PURE. Is this button's word in the name? - lights the button. */
+function tkRoomHas(room, word){
+  var lw = String(word == null ? '' : word).trim().toLowerCase();
+  if(!lw) return false;
+  return String(room == null ? '' : room).trim().split(/\s+/).some(function(p){ return p.toLowerCase() === lw; });
 }
 /* PURE. The next free name: a second "Bath" is "Bath 2". */
 function tkRoomName(base, doors){
@@ -844,9 +873,9 @@ function tkImportText(text){
   if(TK_HINGES.indexOf(hi.hinge) < 0 && !h.hingeOther) return { ok:false, why:'The hinge colour "' + str(hi.hinge, 20) + '" is not one OPS knows.' };
   var doors = [], num = function(v){ return v === null || v === undefined || v === '' ? null : (isFinite(Number(v)) && Number(v) > 0 ? Number(v) : NaN); };
   for(var i = 0; i < o.doors.length; i++){
-    var x = o.doors[i] || {}, say = 'Door ' + (i + 1) + (x.room ? ' (' + str(x.room, 60) + ')' : '') + ': ';
+    var x = o.doors[i] || {}, say = 'Door ' + (i + 1) + (x.room ? ' (' + str(x.room, TK_ROOM_MAX) + ')' : '') + ': ';
     if(!TK_TYPES.some(function(t){ return t.c === x.type; })) return { ok:false, why:say + 'the kind of door is not one OPS knows.' };
-    var d = { room:str(x.room, 60), type:x.type, w:Number(x.w), h:Number(x.h), hand:'', jamb:'4-9/16', jambC:null, meas:{ w:null, h:null } };
+    var d = { room:str(x.room, TK_ROOM_MAX), type:x.type, w:Number(x.w), h:Number(x.h), hand:'', jamb:'4-9/16', jambC:null, meas:{ w:null, h:null } };
     if(!tkWidthBy(d.w, d.type)) return { ok:false, why:say + 'the width is not one of the width buttons for that kind of door.' };
     if(!tkHeightBy(d.h)) return { ok:false, why:say + 'the height is not 6/8, 7/0 or 8/0.' };
     if(tkNeedsHand(d.type)){
@@ -924,7 +953,7 @@ function tkBuild(){
         '<button type="button" class="btn-primary" data-tka="start">Start the doors</button> <span class="tksay" id="tkHouseSay"></span>' +
       '</div></section>' +
     '<section id="tkDoor" hidden><h4 id="tkDoorHead">Door 1</h4>' +
-      '<div class="tkrow"><span class="tklbl">Room</span><input class="fin" id="tk_room" autocomplete="off" placeholder="Tap one, or type it">' +
+      '<div class="tkrow"><span class="tklbl">Room</span><input class="fin" id="tk_room" autocomplete="off" placeholder="Tap to build it - Master, then Closet - or type it">' +
         '<div class="tkchips" id="tkg_room" style="margin-top:7px"></div></div>' +
       '<div class="tkrow"><span class="tklbl">Kind of door</span><div class="tkchips" id="tkg_type"></div></div>' +
       '<div class="tkrow"><span class="tklbl">Measure <em>optional &mdash; tap a box, press the tape</em></span>' +
@@ -958,6 +987,13 @@ function tkBuild(){
       '<button type="button" class="chipbtn" data-tka="over" id="tkOver">Start over</button></div>';
   TK.built = true;
 }
+/* The room buttons only - lit for each word in the name. Called by tkPaint
+   and as he types in the Room box (the box itself is never redrawn). */
+function tkRoomPaint(){
+  var g = $('#tkg_room'); if(!g) return;
+  var room = TK.cur ? TK.cur.room : '';
+  g.innerHTML = TK_ROOMS.map(function(r){ return tkChip('room', r, esc(r), tkRoomHas(room, r)); }).join('');
+}
 /* Draw the buttons' state. The boxes he types in are never redrawn - a
    redraw would throw away what the tape is typing. */
 function tkPaint(){
@@ -975,7 +1011,7 @@ function tkPaint(){
   if(hs){ hs.hidden = !h.set; hs.innerHTML = '<b>' + esc(h.job || 'No job name') + '</b>' + (h.builder ? ' &middot; ' + esc(h.builder) : '') +
           '<br>' + esc(tkMatName(h.material)) + ' ' + esc(tkStyleOf(h)) + ' &middot; ' + (tkHeightBy(Number(h.height)) || {}).l +
           ' &middot; ' + esc(h.jamb) + ' jamb &middot; ' + esc(tkHingeOf(h)) + ' hinges'; }
-  set('tkg_room', TK_ROOMS.map(function(r){ return tkChip('room', r, esc(r), false); }).join(''));
+  tkRoomPaint();
   set('tkg_type', TK_TYPES.map(function(t){ return tkChip('type', t.c, esc(t.l), d.type === t.c); }).join(''));
   var sw = tkWidthFor(d.meas && d.meas.w, d.type).w;
   set('tkg_w', tkWidthList(d.type).map(function(x){
@@ -1109,7 +1145,11 @@ function tkPick(g, v){
   else if(g === 'hheight'){ h.height = Number(v); if(!d.w) d.h = Number(v); }
   else if(g === 'hjamb'){ h.jamb = v; if(!d.w) tkJambPut(d, v); }
   else if(g === 'hinge'){ h.hinge = v; h.hingeOther = ''; }
-  else if(g === 'room'){ d.room = v; var r = $('#tk_room'); if(r) r.value = v; }
+  else if(g === 'room'){
+    var nr = tkRoomTap(d.room, v);
+    if(nr === null) TK.last = 'The room name is as long as it can go (' + TK_ROOM_MAX + ' letters) - ' + esc(v) + ' was not added.';
+    else { d.room = nr; var r = $('#tk_room'); if(r) r.value = nr; }
+  }
   else if(g === 'type'){
     d.type = v;
     if(d.w && !tkWidthBy(Number(d.w), v)) d.w = null;
@@ -1379,7 +1419,7 @@ function tkDocInput(ev){
   else if(id === 'tk_addr') h.addr = t.value; else if(id === 'tk_date') h.date = t.value;
   else if(id === 'tk_styleother'){ h.styleOther = t.value; }
   else if(id === 'tk_hingeother'){ h.hingeOther = t.value; }
-  else if(id === 'tk_room') TK.cur.room = t.value;
+  else if(id === 'tk_room'){ TK.cur.room = t.value; tkRoomPaint(); }
   else if(id === 'tk_jambc'){ var c = tkInches(t.value); TK.cur.jamb = 'custom'; TK.cur.jambC = c; }
   else if(t.getAttribute('data-m')){
     /* the tape types a character at a time - read it once it has stopped */
