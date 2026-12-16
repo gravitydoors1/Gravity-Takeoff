@@ -1236,7 +1236,7 @@ function tkBuild(){
                      '<button type="button" class="chipbtn" data-tka="close">Close</button>') + '</div>' +
     '<div class="tkbody">' +
     '<section id="tkHouses"><h4>' + (TK_ON_PHONE ? 'Houses on this phone' : 'Takeoffs') + ' <span class="fcount" id="tkHousesN"></span>' +
-      '<button type="button" class="chipbtn" data-tka="newhouse" id="tkNewHouse">New house</button>' +
+      '<button type="button" class="chipbtn" data-tka="newhouse" id="tkNewHouse">New takeoff</button>' +   /* FIX175: his word, New takeoff */
       '<button type="button" class="chipbtn" data-tka="showdone" id="tkShowDone"' + (TK_ON_PHONE ? ' hidden' : '') + '>Show done</button></h4>' +
       '<p class="tksay" id="tkHousesSay"></p><ol class="tklist tkhouses" id="tkHouseList"></ol></section>' +
     (TK_ON_PHONE ? '' :
@@ -1298,7 +1298,7 @@ function tkBuild(){
     '</div>' +
     '<div class="tkfoot">' + (TK_ON_PHONE ? '<button type="button" class="btn-primary" data-tka="send" id="tkFinish">Send to OPS</button>'
                                           : '<button type="button" class="btn-primary" data-tka="finish" id="tkFinish">Put them on the estimate</button>') +
-      '<button type="button" class="chipbtn" data-tka="newhouse" id="tkOver">New house</button></div>';
+      '<button type="button" class="chipbtn" data-tka="newhouse" id="tkOver">New takeoff</button></div>';
   TK.built = true;
 }
 /* The room buttons only - lit for each word in the name. Called by tkPaint
@@ -1446,7 +1446,7 @@ function tkOpen(force){
   p.hidden = false;
   /* FIX174: in OPS the takeoff is a page under its own tab (tkinview) - the page scrolls as every other tab does */
   if(!(p.classList && p.classList.contains('tkinview'))) try { document.body.style.overflow = 'hidden'; } catch(e){}
-  TK.last = TK.done ? 'These doors were put on an estimate ' + esc(TK.done) + '. <b>New house</b> for the next one.' : '';
+  TK.last = TK.done ? 'These doors were put on an estimate ' + esc(TK.done) + '. <b>New takeoff</b> for the next one.' : '';
   tkPaint(); tkFillInputs();
   tkListLoad();   /* FIX173 */
   if(!TK_ON_PHONE && TK.doors.length) tkSheetSoon();   /* a house from before the list goes onto it */
