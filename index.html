@@ -69,6 +69,9 @@ button[disabled]{opacity:.45;cursor:default}
 .tklist li{padding:7px 0;border-bottom:1px solid var(--line-2);font-size:14px;line-height:1.35}
 .tklist li .tkmeta{display:block;color:var(--ink-3);font-size:12.5px}
 .tklist li button{margin:4px 6px 0 0}
+.tklist li.tkfixing{background:var(--line-2);border-radius:8px;padding-left:8px}
+.tksubmit{margin:10px 0 14px}
+.tksubmit .btn-primary{min-width:160px}
 .tkfoot{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;gap:10px;justify-content:center;
   padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--surface-solid);border-top:1px solid var(--line)}
 .tkcheck table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
@@ -583,6 +586,20 @@ function tkMissing(d){
   if(d.type !== 'pocket' && d.jamb === 'custom' && !tkJambOk(d.jambC)) return 'the custom jamb size (' + TK_JAMB_MIN + '" to ' + TK_JAMB_MAX + '")';
   return '';
 }
+/* PURE. FIX171 - has anything been picked for this door yet? A blank door
+   (the house's height and jamb, nothing else) has not been started. */
+function tkDoorStarted(d){
+  if(!d) return false;
+  return !!(d.w || String(d.room == null ? '' : d.room).trim() || d.hand || (d.meas && (d.meas.w || d.meas.h)));
+}
+/* PURE. FIX171 - what stops the doors going out (Send to OPS, Put them on
+   the estimate) or another door being opened: a fix not submitted, or a door
+   filled in and not submitted. Nothing is ever lost silently. '' = clear. */
+function tkOpenDoor(editAt, cur, n){
+  if(Number(editAt) >= 0) return 'Door ' + (Number(editAt) + 1) + ' is open for a fix &mdash; <b>Submit</b> it, or <b>Cancel the fix</b> to leave it as it was.';
+  if(tkDoorStarted(cur)) return 'Door ' + ((Number(n) || 0) + 1) + ' is filled in but not submitted &mdash; <b>Submit</b> it, or <b>Clear this door</b> to leave it off.';
+  return '';
+}
 /* PURE. Codel's part number: PR + 8491 + (20M) + 26 + 80. */
 function tkCode(house, d){
   var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h));
@@ -901,7 +918,7 @@ function tkImportText(text){
 var TK = { house:tkBlankHouse(), doors:[], cur:null, editAt:-1, done:'', built:false, check:null, last:'' };
 TK.cur = tkBlankDoor(TK.house);
 function tkSave(){
-  try { localStorage.setItem(TK_KEY, JSON.stringify({ house:TK.house, doors:TK.doors, cur:TK.cur, editAt:TK.editAt, done:TK.done })); }
+  try { localStorage.setItem(TK_KEY, JSON.stringify({ house:TK.house, doors:TK.doors, cur:TK.cur, editAt:TK.editAt, done:TK.done, fixIn:true })); }
   catch(e){}
 }
 function tkLoad(){
@@ -913,6 +930,14 @@ function tkLoad(){
       TK.cur = s.cur || tkBlankDoor(TK.house);
       TK.editAt = Number(s.editAt) >= 0 ? Number(s.editAt) : -1;
       TK.done = s.done || '';
+      /* FIX171: before it, Fix took the door OFF the list while it was being
+         fixed. A takeoff saved that way gets the door put back where it was,
+         still open for its fix - so the door Andy was stuck on comes back. */
+      if(TK.editAt >= 0 && !s.fixIn){
+        if(TK.cur && TK.editAt <= TK.doors.length) TK.doors.splice(TK.editAt, 0, JSON.parse(JSON.stringify(TK.cur)));
+        else TK.editAt = -1;
+      }
+      if(TK.editAt >= TK.doors.length) TK.editAt = -1;
     }
   } catch(e){}
 }
@@ -966,6 +991,8 @@ function tkBuild(){
       '<div class="tkrow"><span class="tklbl">Height</span><div class="tkchips" id="tkg_h"></div></div>' +
       '<div class="tkrow" id="tkJambRow"><span class="tklbl">Jamb</span><div class="tkchips" id="tkg_jamb"></div></div>' +
       '<p class="tkstatus" id="tkStatus"></p>' +
+      '<div class="frow tksubmit"><button type="button" class="btn-primary" data-tka="add" id="tkAddBtn">Submit door 1</button>' +
+        '<button type="button" class="chipbtn" data-tka="clear" id="tkClearBtn" hidden>Clear this door</button></div>' +
       '<div class="frow"><button type="button" class="chipbtn" data-tka="same">Same again</button>' +
         '<button type="button" class="chipbtn" data-tka="mirror">Mirror &mdash; other hand</button>' +
         '<button type="button" class="chipbtn" data-tka="undo">Undo last</button></div>' +
@@ -993,6 +1020,13 @@ function tkRoomPaint(){
   var g = $('#tkg_room'); if(!g) return;
   var room = TK.cur ? TK.cur.room : '';
   g.innerHTML = TK_ROOMS.map(function(r){ return tkChip('room', r, esc(r), tkRoomHas(room, r)); }).join('');
+}
+/* FIX171: the Submit button says which door it puts on the list; the
+   second button cancels a fix or clears a door that was started. */
+function tkSubmitPaint(){
+  var ab = $('#tkAddBtn'), cb = $('#tkClearBtn');
+  if(ab) ab.textContent = 'Submit door ' + (TK.editAt >= 0 ? TK.editAt + 1 : TK.doors.length + 1);
+  if(cb){ cb.hidden = !(TK.editAt >= 0 || tkDoorStarted(TK.cur)); cb.textContent = TK.editAt >= 0 ? 'Cancel the fix' : 'Clear this door'; }
 }
 /* Draw the buttons' state. The boxes he types in are never redrawn - a
    redraw would throw away what the tape is typing. */
@@ -1034,12 +1068,14 @@ function tkPaint(){
   var head = $('#tkDoorHead');
   if(head) head.textContent = TK.editAt >= 0 ? 'Fixing door ' + (TK.editAt + 1) : 'Door ' + (TK.doors.length + 1);
   var miss = tkMissing(d), st = $('#tkStatus');
-  if(st) st.innerHTML = TK.last ? TK.last : (miss ? 'Next: <b>' + miss + '</b>.' : '');
+  if(st) st.innerHTML = TK.last ? TK.last : (miss ? 'Next: <b>' + miss + '</b>.' : 'Ready &mdash; tap <b>Submit</b>.');
+  tkSubmitPaint();
   var n = TK.doors.length;
   set('tkCount', n ? n + (n === 1 ? ' door' : ' doors') : '');
   set('tkListN', n ? '(' + n + ')' : '');
   set('tkList', TK.doors.map(function(x, i){
-    return '<li><b>' + esc(x.room || 'No room') + '</b> &mdash; ' + esc(tkDoorText(h, x)) +
+    return '<li' + (i === TK.editAt ? ' class="tkfixing"' : '') + '><b>' + esc(x.room || 'No room') + '</b> &mdash; ' + esc(tkDoorText(h, x)) +
+           (i === TK.editAt ? ' <em>&middot; being fixed</em>' : '') +
            '<span class="tkmeta">' + esc(tkCode(h, x)) + (x.meas && (x.meas.w || x.meas.h) ? ' &middot; ' + esc(tkNotes(h, x).replace(/^House takeoff \S*\s*-?\s*/, '')) : '') + '</span>' +
            '<button type="button" class="chipbtn" data-tka="fix" data-i="' + i + '">Fix</button>' +
            '<button type="button" class="chipbtn" data-tka="del" data-i="' + i + '">Remove</button></li>';
@@ -1121,17 +1157,22 @@ function tkClose(){
   try { document.body.style.overflow = ''; } catch(e){}
   tkSave();
 }
-/* Add the door being built - or put back the one being fixed. */
+/* Add the door being built - or put the fixed one back in its place.
+   FIX171 (Andy, 16 Dec 2026: "Maybe it would be better if, instead of
+   immediately going to the next button, we have a submit button. Once the
+   information is all in, you hit submit, and we move to the next door."):
+   ONLY the Submit button calls this now - a width or hand tap no longer adds
+   the door, so the height and jamb under the hand can be set last. */
 function tkAdd(){
-  var d = TK.cur;
-  if(tkMissing(d)) return false;
-  var others = TK.doors.filter(function(x, i){ return i !== TK.editAt; });
+  var d = TK.cur, miss = tkMissing(d);
+  if(miss){ TK.last = 'Not yet &mdash; pick <b>' + miss + '</b>, then <b>Submit</b>.'; tkPaint(); return false; }
   var copy = JSON.parse(JSON.stringify(d));
   copy.keyed = false;   /* FIX169: a new, copied or fixed door is not keyed into Codel yet */
-  if(TK.editAt < 0) copy.room = tkRoomName(copy.room, others);
-  if(TK.editAt >= 0 && TK.editAt <= TK.doors.length){ TK.doors.splice(TK.editAt, 0, copy); TK.editAt = -1; }
-  else TK.doors.push(copy);
-  TK.last = 'Added <b>' + esc(copy.room || 'a door') + '</b> &mdash; ' + esc(tkDoorText(TK.house, copy)) + '. Next door.';
+  var at = TK.editAt, fixing = at >= 0 && at < TK.doors.length;
+  if(fixing) TK.doors[at] = copy;
+  else { copy.room = tkRoomName(copy.room, TK.doors); TK.doors.push(copy); }
+  TK.editAt = -1;
+  TK.last = (fixing ? 'Door ' + (at + 1) + ' fixed' : 'Added') + ' &mdash; <b>' + esc(copy.room || 'a door') + '</b>, ' + esc(tkDoorText(TK.house, copy)) + '. Next door.';
   TK.cur = tkBlankDoor(TK.house);
   tkSave(); tkPaint(); tkFillInputs();
   var top = $('#tkDoor'); if(top && top.scrollIntoView) try { top.scrollIntoView({ block:'start' }); } catch(e){}
@@ -1156,8 +1197,8 @@ function tkPick(g, v){
     if(!tkNeedsHand(v)) d.hand = '';
     if(d.meas && d.meas.w){ var sw = tkWidthFor(d.meas.w, v).w; if(sw) d.w = sw.i; }
   }
-  else if(g === 'w'){ d.w = Number(v); tkSave(); if(tkAdd()) return; }
-  else if(g === 'hand'){ d.hand = v; tkSave(); if(tkAdd()) return; }
+  else if(g === 'w') d.w = Number(v);         /* FIX171: picks it - Submit adds the door */
+  else if(g === 'hand') d.hand = v;
   else if(g === 'h') d.h = Number(v);
   else if(g === 'jamb'){
     tkJambPut(d, v);
@@ -1213,21 +1254,43 @@ function tkAction(a, btn){
     return;
   }
   if(a === 'sheetprint' || a === 'sheetcopy'){ tkSheetOut(a === 'sheetprint' ? 'print' : 'copy'); return; }
+  if(a === 'send' || a === 'finish'){
+    var held = tkOpenDoor(TK.editAt, TK.cur, TK.doors.length);
+    if(held && TK.doors.length){
+      TK.last = held; tkPaint();
+      var dz = $('#tkDoor'); if(dz && dz.scrollIntoView) try { dz.scrollIntoView({ block:'start' }); } catch(e){}
+      return;
+    }
+  }
   if(a === 'send'){ tkSendShow(); return; }
   if(a === 'copy' || a === 'share'){ tkSendOut(a); return; }
+  if(a === 'add'){ tkAdd(); return; }
+  if(a === 'clear'){
+    var was = TK.editAt;
+    TK.editAt = -1; TK.cur = tkBlankDoor(TK.house);
+    TK.last = was >= 0 ? 'Door ' + (was + 1) + ' left as it was.' : 'Cleared &mdash; that door was not added.';
+    tkSave(); tkPaint(); tkFillInputs(); return;
+  }
+  /* FIX171: Same again and Mirror fill the door in from the last one - the
+     room numbered - and wait for Submit, like every other door. */
   if(a === 'same' || a === 'mirror'){
+    if(TK.editAt >= 0){ TK.last = tkOpenDoor(TK.editAt, TK.cur, TK.doors.length); tkPaint(); return; }
     var last = TK.doors[TK.doors.length - 1];
     if(!last){ TK.last = 'No door yet to copy.'; tkPaint(); return; }
     var c = JSON.parse(JSON.stringify(last));
-    c.meas = { w:null, h:null };
+    c.meas = { w:null, h:null }; c.keyed = false;
     if(a === 'mirror' && tkNeedsHand(c.type)) c.hand = c.hand === 'L' ? 'R' : 'L';
-    c.room = tkRoomName(last.room.replace(/\s+\d+$/, ''), TK.doors);
-    TK.cur = c; TK.editAt = -1; tkAdd(); return;
+    c.room = tkRoomName(String(last.room || '').replace(/\s+\d+$/, ''), TK.doors);
+    TK.cur = c; TK.editAt = -1;
+    TK.last = (a === 'mirror' ? 'Door ' + TK.doors.length + ', other hand' : 'Same as door ' + TK.doors.length) + ' &mdash; check the room, then <b>Submit</b>.';
+    tkSave(); tkPaint(); tkFillInputs(); return;
   }
   if(a === 'undo'){
     if(!TK.doors.length) return;
+    var open = tkOpenDoor(TK.editAt, TK.cur, TK.doors.length);
+    if(open){ TK.last = open; tkPaint(); return; }
     TK.cur = TK.doors.pop(); TK.editAt = -1;
-    TK.last = 'Took off the last door &mdash; it is back here to change, or tap Close to leave it off.';
+    TK.last = 'Took off the last door &mdash; it is back here to change. <b>Submit</b> puts it back; <b>Clear this door</b> leaves it off.';
     tkSave(); tkPaint(); tkFillInputs(); return;
   }
   if(a === 'fix' || a === 'del'){
@@ -1237,9 +1300,15 @@ function tkAction(a, btn){
       if(btn.getAttribute('data-armed') !== '1'){ btn.setAttribute('data-armed', '1'); btn.textContent = 'Sure?';
         setTimeout(function(){ if(btn){ btn.removeAttribute('data-armed'); btn.textContent = 'Remove'; } }, 4000); return; }
       TK.doors.splice(i, 1); TK.last = 'Door removed.';
+      if(TK.editAt === i){ TK.editAt = -1; TK.cur = tkBlankDoor(TK.house); tkFillInputs(); }
+      else if(TK.editAt > i) TK.editAt--;
     } else {
-      TK.cur = TK.doors.splice(i, 1)[0]; TK.editAt = i;
-      TK.last = 'Fixing door ' + (i + 1) + ' &mdash; change it, and the tap that finishes it puts it back.';
+      /* FIX171: the door STAYS on the list while it is fixed - a copy is
+         changed, Submit puts it in its place, Cancel the fix leaves it. */
+      var open2 = tkOpenDoor(TK.editAt, TK.cur, TK.doors.length);
+      if(open2){ TK.last = open2; tkPaint(); var od = $('#tkDoor'); if(od && od.scrollIntoView) try { od.scrollIntoView({ block:'start' }); } catch(e){} return; }
+      TK.cur = JSON.parse(JSON.stringify(TK.doors[i])); TK.editAt = i;
+      TK.last = 'Fixing door ' + (i + 1) + ' &mdash; change it, then <b>Submit</b>. <b>Cancel the fix</b> leaves it as it was.';
       tkFillInputs();
       var dd = $('#tkDoor'); if(dd && dd.scrollIntoView) try { dd.scrollIntoView({ block:'start' }); } catch(e){}
     }
@@ -1419,7 +1488,7 @@ function tkDocInput(ev){
   else if(id === 'tk_addr') h.addr = t.value; else if(id === 'tk_date') h.date = t.value;
   else if(id === 'tk_styleother'){ h.styleOther = t.value; }
   else if(id === 'tk_hingeother'){ h.hingeOther = t.value; }
-  else if(id === 'tk_room'){ TK.cur.room = t.value; tkRoomPaint(); }
+  else if(id === 'tk_room'){ TK.cur.room = t.value; tkRoomPaint(); tkSubmitPaint(); }
   else if(id === 'tk_jambc'){ var c = tkInches(t.value); TK.cur.jamb = 'custom'; TK.cur.jambC = c; }
   else if(t.getAttribute('data-m')){
     /* the tape types a character at a time - read it once it has stopped */

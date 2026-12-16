@@ -1,8 +1,8 @@
 /* takeoff-site/sw.js - built by build.js. Keeps the takeoff on the phone so it
    opens with no signal. Cache first, so a dead zone never blocks it; when there
    is signal it fetches the page again in the background, and the next start
-   uses the new one. The name changes with every build (05578428f0f7). */
-var CACHE = 'takeoff-05578428f0f7';
+   uses the new one. The name changes with every build (5aabae4e66b4). */
+var CACHE = 'takeoff-5aabae4e66b4';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(FILES); }).then(function(){ return self.skipWaiting(); }));
