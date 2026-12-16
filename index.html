@@ -71,6 +71,13 @@ button[disabled]{opacity:.45;cursor:default}
 .tklist li button{margin:4px 6px 0 0}
 .tklist li.tkfixing{background:var(--line-2);border-radius:8px;padding-left:8px}
 .tkhouses li.tkcurrent{background:var(--line-2);border-radius:8px;padding-left:8px}
+/* FIX174: in OPS the takeoff sits on its own page under the tabs, not over them */
+.tkpanel.tkinview{position:static;inset:auto;z-index:auto;background:none;overflow:visible}
+.tkinview .tkbar{position:static;background:none;border:0;padding:4px 0 8px}
+.tkinview [data-tka="close"], .tkinview #tkHouses{display:none}
+.tkinview .tkbody{max-width:none;padding:0 0 14px}
+.tkinview .tkfoot{position:sticky;left:auto;right:auto;bottom:0;border:1px solid var(--line);border-radius:14px 14px 0 0}
+#tkoPaneEdit .tksay:empty{display:none}
 #tkHouses h4 .chipbtn{margin-left:8px}
 .tksubmit{margin:10px 0 14px}
 .tksubmit .btn-primary{min-width:160px}
@@ -1109,6 +1116,9 @@ function tkListLoad(){
 }
 /* the list on the screen */
 function tkHousesPaint(){
+  /* FIX174: OPS's Takeoff page - its own line for the message, its own table (All takeoffs) */
+  var osay = $('#tkoSay'); if(osay) osay.innerHTML = TK.listSay || '';
+  if(typeof tkoRender === 'function') tkoRender();
   var el = $('#tkHouseList'); if(!el) return;
   var src = TK_ON_PHONE ? tkPhoneGet() : TK.list;
   var rows = tkHouseRows(src, TK_ON_PHONE, TK_ON_PHONE ? TK.lid : TK.id, TK.showDone);
@@ -1434,7 +1444,8 @@ function tkOpen(force){
   tkLoad(); tkBuild();
   var p = $('#tkPanel'); if(!p) return;
   p.hidden = false;
-  try { document.body.style.overflow = 'hidden'; } catch(e){}
+  /* FIX174: in OPS the takeoff is a page under its own tab (tkinview) - the page scrolls as every other tab does */
+  if(!(p.classList && p.classList.contains('tkinview'))) try { document.body.style.overflow = 'hidden'; } catch(e){}
   TK.last = TK.done ? 'These doors were put on an estimate ' + esc(TK.done) + '. <b>New house</b> for the next one.' : '';
   tkPaint(); tkFillInputs();
   tkListLoad();   /* FIX173 */
@@ -1706,6 +1717,7 @@ function tkSendOut(how){
 function tkFinish(){
   if(!TK.doors.length) return;
   if(typeof EST === 'undefined' || EST.mode !== 'estimate'){ TK.last = 'Open <b>Build an estimate</b> first.'; tkPaint(); return; }
+  if(typeof tkoLeave === 'function') tkoLeave();   /* FIX174: over to Estimates - the doors go onto Build an estimate */
   var h = TK.house;
   var put = function(id, v){
     var el = $('#' + id); if(!el || !v || String(el.value || '').trim()) return;
@@ -1793,7 +1805,7 @@ function tkTakeOff(which){
 function tkDocClick(ev){
   var t = ev.target;
   if(!t || !t.closest) return;
-  if(t.closest('#tkOpen')){ tkOpen(); return; }
+  if(t.closest('#tkOpen')){ if(typeof tkoGo === 'function') tkoGo('edit'); else tkOpen(); return; }   /* FIX174: the Takeoff tab */
   var ko = t.closest('[data-tko]');
   if(ko && ko.closest('#estCodelBox')){ tkTakeOff(ko.getAttribute('data-tko')); return; }
   var p = t.closest('#tkPanel'); if(!p) return;
