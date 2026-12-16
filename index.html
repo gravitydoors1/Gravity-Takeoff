@@ -1,0 +1,1427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#066fd1">
+<meta name="robots" content="noindex">
+<title>House takeoff</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--plane:#fafafa;--plane-2:#f5f5f5;--surface:#ffffff;--surface-hi:#ffffff;--surface-solid:#ffffff;
+  --ink:#262626;--ink-2:#525252;--ink-3:#737373;--line:#e5e5e5;--line-2:#f0f0f0;
+  --accent:#066fd1;--accent-ink:#0559aa;--accent-wash:rgba(6,111,209,.08);--brand-b:#066fd1;
+  --good:#0ca30c;--warn:#fab219;--critical:#d03b3b}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark;--plane:#171717;--plane-2:#1f1f1f;--surface:#262626;--surface-hi:#2e2e2e;
+  --surface-solid:#262626;--ink:#f5f5f5;--ink-2:#d4d4d4;--ink-3:#a3a3a3;--line:#404040;--line-2:#333333;
+  --accent:#066fd1;--accent-ink:#5aa0ec;--accent-wash:rgba(90,160,236,.14);--brand-b:#066fd1}}
+html,body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%}
+.fin{font:inherit;font-size:16px;color:var(--ink);background:var(--plane-2);border:1px solid var(--line);border-radius:10px;
+  padding:9px 11px;width:100%;min-width:0;box-sizing:border-box}
+.fin:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.chipbtn{font:inherit;font-size:14px;font-weight:550;color:var(--ink-2);cursor:pointer;background:transparent;
+  border:1px solid var(--line);border-radius:10px;padding:9px 13px;min-height:40px}
+.btn-primary{font:inherit;font-size:15px;font-weight:600;color:#fff;cursor:pointer;background:var(--accent);border:0;
+  border-radius:10px;padding:11px 20px;min-height:44px}
+button[disabled]{opacity:.45;cursor:default}
+.fcount{font-size:13px;color:var(--ink-3);font-weight:600}
+.muted{color:var(--ink-3)}
+.frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tkoff{font-size:12.5px}
+.tkver{display:block;text-align:center;font-size:11px;color:var(--ink-3);margin:6px 0 0}
+/* ---- from OPS, unchanged (Index.html, TK-PHONE-CSS) ---- */
+.tkpanel{position:fixed;inset:0;z-index:140;background:var(--plane);color:var(--ink);overflow:auto;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.tkpanel[hidden]{display:none}
+.tkbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:10px 14px;
+  background:var(--surface-solid);border-bottom:1px solid var(--line)}
+.tkbar b{font-size:16px}
+.tkbar .tkclose{margin-left:auto}
+.tkbar{flex-wrap:wrap} .tkbar .chipbtn{white-space:nowrap}
+.tkbody{max-width:680px;margin:0 auto;padding:10px 14px 110px}
+.tkbody section{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.tkbody h4{margin:2px 0 8px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tkbody h4 .chipbtn{margin-left:auto}
+.tkrow{margin:10px 0}
+.tklbl{display:block;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);margin-bottom:5px}
+.tklbl em{text-transform:none;letter-spacing:0;font-weight:500;font-style:normal}
+.tkchips{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.tkchip{min-height:44px;min-width:54px;padding:8px 12px;border-radius:11px;border:1px solid var(--line);
+  background:var(--surface-hi);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer;
+  touch-action:manipulation}
+.tkchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tkchip.tksug{box-shadow:0 0 0 2px var(--warn)}
+.tkhand .tkchip{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:104px;min-height:84px;font-size:13.5px}
+.tkhand .tkchip svg{width:46px;height:46px}
+.tkfields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tkfields .wide{grid-column:1/-1}
+.tkfields label,.tkmeas label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-3)}
+.tkmeas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tkmeas .fin{font-size:16px}
+.tkother{max-width:170px;min-height:44px}
+.tksay{font-size:13px;color:var(--ink-2);margin:6px 0 0;line-height:1.4}
+.tksay b{color:var(--ink)}
+.tkstatus{font-size:14px;margin:8px 0 4px;min-height:1.2em}
+.tklist{margin:0;padding-left:24px}
+.tklist li{padding:7px 0;border-bottom:1px solid var(--line-2);font-size:14px;line-height:1.35}
+.tklist li .tkmeta{display:block;color:var(--ink-3);font-size:12.5px}
+.tklist li button{margin:4px 6px 0 0}
+.tkfoot{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;gap:10px;justify-content:center;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--surface-solid);border-top:1px solid var(--line)}
+.tkcheck table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+.tkcheck td{padding:5px 6px;border-bottom:1px solid var(--line-2);vertical-align:top;white-space:normal}
+.tkcheck .tkok{color:var(--good)} .tkcheck .tkbad{color:var(--critical);font-weight:600}
+.tksend textarea{width:100%;min-height:96px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;
+  border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface-hi);color:var(--ink);box-sizing:border-box}
+.tksend .frow{margin-top:8px}
+/* FIX169: the Codel order sheet - a table to read down while keying Esti-Mate */
+.tksheet .tkcommon{font-size:13px;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-hi)}
+.tksheet .tkcommon ul{margin:4px 0 0;padding-left:18px}
+.tksheettbl{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 10px}
+.tksheettbl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);padding:4px 5px;border-bottom:1px solid var(--line)}
+.tksheettbl td{padding:6px 5px;border-bottom:1px solid var(--line-2);vertical-align:top;white-space:normal}
+.tksheettbl input[type=checkbox]{width:22px;height:22px}
+.tksheettbl tr.tkkeyed td{opacity:.55}
+/* on a computer the takeoff is wider, so a sheet line reads on one row */
+@media screen and (min-width:1000px){
+  .tkbody{max-width:980px}
+  .tksheettbl td:nth-child(2), .tksheettbl td:nth-child(3), .tksheettbl td:nth-child(4),
+  .tksheettbl td:nth-child(6), .tksheettbl td:nth-child(7){white-space:nowrap}
+}
+/* on a phone a door is a short block, not eight squeezed columns: the tick on
+   the left, then the line's words wrapping, the room on a line of its own */
+@media screen and (max-width:720px){
+  .tksheettbl thead{display:none}
+  .tksheettbl, .tksheettbl tbody{display:block}
+  .tksheettbl tr{display:flex;flex-wrap:wrap;gap:2px 10px;position:relative;padding:8px 0 8px 36px;border-bottom:1px solid var(--line-2)}
+  .tksheettbl td{display:block;border:0;padding:0}
+  .tksheettbl td:first-child{position:absolute;left:0;top:8px}
+  .tksheettbl td:last-child{flex-basis:100%}
+}
+@media (max-width:720px){ .tkfields{grid-template-columns:1fr} }
+@media print{ .tkpanel{display:none!important} }
+/* the sheet prints on its own. In OPS it goes through printPaper_ into
+   #printroot; in the phone app printPaper_ marks the page tkprint and
+   everything else on the page is put away. Its buttons never print. */
+@media print{
+  #printroot .tksheet .frow, #printroot #tkSheetSay{display:none!important}
+  #printroot .tksheettbl tr.tkkeyed td{opacity:1}
+}
+@media print{
+  body.tkprint > *:not(#tkPanel){display:none!important}
+  /* #tkPanel, not .tkpanel: OPS's own print rule (body > :not(#printroot)) carries an id, so this must too */
+  body.tkprint > #tkPanel{display:block!important;position:static!important;overflow:visible!important;background:#fff!important;color:#000!important}
+  body.tkprint .tkbar, body.tkprint .tkfoot, body.tkprint .tkbody > section:not(#tkSheet), body.tkprint #tkSheet .frow, body.tkprint #tkSheetSay{display:none!important}
+  body.tkprint .tkbody{max-width:none!important;padding:0!important}
+  body.tkprint #tkSheet{display:block!important;border:0!important;padding:0!important;background:#fff!important}
+  body.tkprint .tksheettbl tr.tkkeyed td{opacity:1}
+  body.tkprint .tksheettbl td, body.tkprint .tksheettbl th{color:#000!important;border-color:#999!important}
+}
+</style>
+</head>
+<body>
+<div class="tkpanel" id="tkPanel" role="main" aria-label="House takeoff"></div>
+<noscript>This takeoff needs JavaScript switched on.</noscript>
+<script>
+(function(){
+"use strict";
+/* Built by takeoff-site/build.js from OPS Index.html. Edit OPS, not this. */
+var TK_PHONE = true;
+var $  = function(s,r){ return (r||document).querySelector(s); };
+function esc(v){
+  if(v===null||v===undefined) return '';
+  return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                  .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function isoDate(d){
+  if(!d) return '';
+  var p = function(x){ return (x < 10 ? '0' : '') + x; };
+  return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
+}
+var PAPER_COMMENT_RE = /\s*\b(Comment\/Room)\b:?\s*([\s\S]*)$/i;
+var SWING_CODES = {
+  'LH':  { hand: 'L', dir: 'in',  label: 'LH · inswing'  },
+  'RH':  { hand: 'R', dir: 'in',  label: 'RH · inswing'  },
+  'LHR': { hand: 'L', dir: 'out', label: 'LHR · outswing' },
+  'RHR': { hand: 'R', dir: 'out', label: 'RHR · outswing' },
+  /* PAIRS (FIX56, 5 Oct 2026). Andy: "can you add swing diagram for double
+     doors. both active, LH Active In swing LH active out swing RH active in
+     swing and RH active out swing". A pair is handed by its ACTIVE leaf, read
+     from outside exactly like a single: LHA's active leaf hangs on the left
+     jamb. R before the A is a reverse - an outswing - as on a single. Both
+     active comes in and out, because a pair whose leaves both open (exit doors
+     with panic hardware on each leaf) can swing either way. */
+  'LHA':  { pair: true, active: 'L', dir: 'in',  label: 'LHA · inswing'  },
+  'RHA':  { pair: true, active: 'R', dir: 'in',  label: 'RHA · inswing'  },
+  'LHRA': { pair: true, active: 'L', dir: 'out', label: 'LHRA · outswing' },
+  'RHRA': { pair: true, active: 'R', dir: 'out', label: 'RHRA · outswing' },
+  'BA':   { pair: true, active: 'B', dir: 'in',  label: 'BA · both active, in'  },
+  'BAR':  { pair: true, active: 'B', dir: 'out', label: 'BAR · both active, out' },
+  /* FIX163 - DOORS THAT DO NOT SWING. Andy, 12 Dec 2026: "In the picture
+     portion or in the swing detail on estimates, can you add a pick for a
+     pocket door? Let's also add a pick for a bypass door and a bi-fold door."
+     No hand and no in or out: a pocket slides into the wall, a bypass slides
+     past its partner on a track, a bi-fold folds on its track. His pick is the
+     fact - it names the door on the Detailed estimate and picks its picture,
+     ahead of whatever the words say. */
+  'POCKET': { kind: 'pocket', short: 'Pocket',  label: 'Pocket door',  pairLabel: 'Pocket pair'  },
+  'BYPASS': { kind: 'bypass', short: 'Bypass',  label: 'Bypass doors', pairLabel: 'Bypass doors' },
+  'BIFOLD': { kind: 'bifold', short: 'Bi-fold', label: 'Bi-fold',      pairLabel: 'Bi-fold pair' }
+};
+function swingSvg_(code, px) {
+  var spec = SWING_CODES[String(code || '').toUpperCase().replace(/[^A-Z]/g, '')];
+  if (!spec) return '';                    /* unknown -> no picture at all */
+  if (spec.pair) return swingPairSvg_(spec, px);
+  if (spec.kind) return swingKindSvg_(spec, px);   /* FIX163: pocket, bypass, bi-fold */
+
+  var w = Number(px);
+  if (!isFinite(w) || w <= 0) w = 104;
+
+  var L  = (spec.hand === 'L');
+  var IN = (spec.dir === 'in');
+
+  /* Geometry. The opening is 46 wide and the leaf is exactly as long, because
+     a leaf that overshoots its own opening is the first thing a door man
+     notices. */
+  var PLANE = 50, HALF = 6, R = 46, D = 32.527;   /* 46 * cos 45 */
+
+  var hx  = L ? 42 : 88;                 /* hinge jamb */
+  var cx  = L ? 88 : 42;                 /* closed leaf tip, along the plane */
+  var tx  = hx + (L ?  D : -D);          /* open leaf tip */
+  var ty  = PLANE + (IN ? -D : D);
+
+  /* Sweep: true when the arc runs clockwise on screen. Worked once, here, so
+     no picture has to be checked by eye. */
+  var sweep = (L === IN) ? 0 : 1;
+
+  /* Arrowhead, tangent to the arc at the open tip, pointing the way the leaf
+     travels. Unit radius at the tip, turned a quarter into the sweep. */
+  var rx = (tx - hx) / R, ry = (ty - PLANE) / R;
+  var Tx = sweep ? -ry :  ry;
+  var Ty = sweep ?  rx : -rx;
+  var Px = -Ty, Py = Tx;                 /* perpendicular, for the barbs */
+  var ah = [
+    (tx + Tx * 8)            + ',' + (ty + Ty * 8),
+    (tx - Tx * 1 + Px * 4.2) + ',' + (ty - Ty * 1 + Py * 4.2),
+    (tx - Tx * 1 - Px * 4.2) + ',' + (ty - Ty * 1 - Py * 4.2)
+  ].join(' ');
+
+  var f = function (n) { return Math.round(n * 100) / 100; };
+
+  return '<svg class="swingart" viewBox="0 0 130 114" width="' + f(w) +
+           '" height="' + f(w * 114 / 130) + '" role="img" ' +
+           'aria-label="' + spec.label + ' door" focusable="false">' +
+
+    /* The two walls, and the plane they sit on. */
+    '<rect x="2"  y="' + (PLANE - HALF) + '" width="40" height="' + (HALF * 2) +
+      '" fill="currentColor" opacity=".2"/>' +
+    '<rect x="88" y="' + (PLANE - HALF) + '" width="40" height="' + (HALF * 2) +
+      '" fill="currentColor" opacity=".2"/>' +
+    '<line x1="2" y1="' + PLANE + '" x2="128" y2="' + PLANE +
+      '" stroke="currentColor" stroke-width="1" opacity=".3"/>' +
+
+    /* Where the leaf would be shut - the reason the arc has two ends. */
+    '<line x1="' + hx + '" y1="' + PLANE + '" x2="' + cx + '" y2="' + PLANE +
+      '" stroke="currentColor" stroke-width="1.2" opacity=".28"/>' +
+
+    /* The swing. */
+    '<path d="M ' + cx + ' ' + PLANE + ' A ' + R + ' ' + R + ' 0 0 ' + sweep +
+      ' ' + f(tx) + ' ' + f(ty) + '" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.2" stroke-dasharray="3 2.5" opacity=".55"/>' +
+    '<polygon points="' + ah + '" fill="currentColor" opacity=".55"/>' +
+
+    /* The leaf, and the knuckle it hangs on. */
+    '<line x1="' + hx + '" y1="' + PLANE + '" x2="' + f(tx) + '" y2="' + f(ty) +
+      '" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>' +
+    '<circle cx="' + hx + '" cy="' + PLANE + '" r="3.4" fill="currentColor"/>' +
+
+    /* Which side you are standing on. Without this the drawing is a coin toss. */
+    '<text x="3" y="39" font-size="7.5" letter-spacing=".6" fill="currentColor" ' +
+      'opacity=".5">INSIDE</text>' +
+    '<text x="3" y="67.5" font-size="7.5" letter-spacing=".6" fill="currentColor" ' +
+      'opacity=".5">OUTSIDE</text>' +
+
+    '<text x="65" y="108" font-size="12" text-anchor="middle" ' +
+      'fill="currentColor" font-weight="600">' + spec.label + '</text>' +
+  '</svg>';
+}
+function swingPairSvg_(spec, px) {
+  var w = Number(px);
+  if (!isFinite(w) || w <= 0) w = 104;
+  var IN = (spec.dir === 'in');
+
+  var VBW = 160, PLANE = 50, HALF = 6, R = 44, D = 31.113;   /* 44 * cos 45 */
+  var MID = 80;                          /* where the two leaves meet */
+  var f = function (n) { return Math.round(n * 100) / 100; };
+
+  function leaf(L, active) {
+    var hx = L ? 36 : 124;               /* hinge jamb */
+    var tx = hx + (L ? D : -D);          /* open leaf tip */
+    var ty = PLANE + (IN ? -D : D);
+    var sweep = (L === IN) ? 0 : 1;
+    var rx = (tx - hx) / R, ry = (ty - PLANE) / R;
+    var Tx = sweep ? -ry :  ry;
+    var Ty = sweep ?  rx : -rx;
+    var Px = -Ty, Py = Tx;
+    var ah = [
+      f(tx + Tx * 8)            + ',' + f(ty + Ty * 8),
+      f(tx - Tx * 1 + Px * 4.2) + ',' + f(ty - Ty * 1 + Py * 4.2),
+      f(tx - Tx * 1 - Px * 4.2) + ',' + f(ty - Ty * 1 - Py * 4.2)
+    ].join(' ');
+    return '<line x1="' + hx + '" y1="' + PLANE + '" x2="' + MID + '" y2="' + PLANE +
+        '" stroke="currentColor" stroke-width="1.2" opacity=".28"/>' +
+      '<path d="M ' + MID + ' ' + PLANE + ' A ' + R + ' ' + R + ' 0 0 ' + sweep +
+        ' ' + f(tx) + ' ' + f(ty) + '" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.2" stroke-dasharray="3 2.5" opacity="' + (active ? '.55' : '.3') + '"/>' +
+      (active ? '<polygon points="' + ah + '" fill="currentColor" opacity=".55"/>' : '') +
+      '<line x1="' + hx + '" y1="' + PLANE + '" x2="' + f(tx) + '" y2="' + f(ty) +
+        '" stroke="currentColor" stroke-width="' + (active ? '3.6' : '2') +
+        '" stroke-linecap="round" opacity="' + (active ? '1' : '.5') + '"/>' +
+      '<circle cx="' + hx + '" cy="' + PLANE + '" r="' + (active ? '3.4' : '2.6') +
+        '" fill="currentColor" opacity="' + (active ? '1' : '.5') + '"/>';
+  }
+
+  var leftActive  = spec.active === 'L' || spec.active === 'B';
+  var rightActive = spec.active === 'R' || spec.active === 'B';
+
+  return '<svg class="swingart swingpair" viewBox="0 0 ' + VBW + ' 114" width="' + f(w * VBW / 130) +
+           '" height="' + f(w * 114 / 130) + '" role="img" ' +
+           'aria-label="' + spec.label + ' pair of doors" focusable="false">' +
+    '<rect x="2"   y="' + (PLANE - HALF) + '" width="34" height="' + (HALF * 2) +
+      '" fill="currentColor" opacity=".2"/>' +
+    '<rect x="124" y="' + (PLANE - HALF) + '" width="34" height="' + (HALF * 2) +
+      '" fill="currentColor" opacity=".2"/>' +
+    '<line x1="2" y1="' + PLANE + '" x2="158" y2="' + PLANE +
+      '" stroke="currentColor" stroke-width="1" opacity=".3"/>' +
+    leaf(true, leftActive) + leaf(false, rightActive) +
+    '<text x="3" y="39" font-size="7.5" letter-spacing=".6" fill="currentColor" ' +
+      'opacity=".5">INSIDE</text>' +
+    '<text x="3" y="67.5" font-size="7.5" letter-spacing=".6" fill="currentColor" ' +
+      'opacity=".5">OUTSIDE</text>' +
+    '<text x="' + MID + '" y="108" font-size="12" text-anchor="middle" ' +
+      'fill="currentColor" font-weight="600">' + spec.label + '</text>' +
+  '</svg>';
+}
+function swingKindSvg_(spec, px, pair) {
+  var w = Number(px);
+  if (!isFinite(w) || w <= 0) w = 104;
+  var f = function (n) { return Math.round(n * 100) / 100; };
+  var PLANE = 50, HALF = 6, o = [], two = !!pair && spec.kind !== 'bypass';
+  var wall = function (x, wd) {
+    return '<rect x="' + x + '" y="' + (PLANE - HALF) + '" width="' + wd + '" height="' + (HALF * 2) +
+           '" fill="currentColor" opacity=".2"/>';
+  };
+  /* a pocket: the wall is hollow, the leaf runs into it */
+  var hollow = function (x, wd) {
+    return '<rect x="' + x + '" y="' + (PLANE - HALF) + '" width="' + wd + '" height="' + (HALF * 2) +
+           '" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/>';
+  };
+  var leaf = function (x1, y1, x2, y2) {
+    return '<line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) +
+           '" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>';
+  };
+  var dash = function (x1, y1, x2, y2) {
+    return '<line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) +
+           '" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2.5" opacity=".4"/>';
+  };
+  /* an arrow along y from x1 to x2, the head at x2 - the way the leaf travels */
+  var arrow = function (x1, x2, y) {
+    var d = x2 > x1 ? 1 : -1;
+    return '<line x1="' + x1 + '" y1="' + y + '" x2="' + (x2 - d * 6) + '" y2="' + y +
+           '" stroke="currentColor" stroke-width="1.2" opacity=".55"/>' +
+           '<polygon points="' + x2 + ',' + y + ' ' + (x2 - d * 7) + ',' + (y - 3.6) + ' ' + (x2 - d * 7) + ',' + (y + 3.6) +
+           '" fill="currentColor" opacity=".55"/>';
+  };
+  var pivot = function (x) { return '<circle cx="' + x + '" cy="' + PLANE + '" r="3.4" fill="currentColor"/>'; };
+  if (spec.kind === 'pocket' && !two) {
+    o.push(hollow(2, 40), wall(88, 40));
+    o.push(dash(64, PLANE, 88, PLANE));                       /* where it shuts */
+    o.push(leaf(20, PLANE, 64, PLANE));                       /* half way into the wall */
+    o.push(arrow(62, 30, 34));
+  } else if (spec.kind === 'pocket') {
+    o.push(hollow(2, 40), hollow(88, 40));
+    o.push(dash(53, PLANE, 77, PLANE));
+    o.push(leaf(30, PLANE, 53, PLANE), leaf(77, PLANE, 100, PLANE));
+    o.push(arrow(52, 32, 34), arrow(78, 98, 34));
+  } else if (spec.kind === 'bypass') {
+    /* two leaves on two tracks, each sliding past the other */
+    o.push(wall(2, 26), wall(102, 26));
+    o.push(dash(28, PLANE - 5, 102, PLANE - 5), dash(28, PLANE + 5, 102, PLANE + 5));
+    o.push(leaf(28, PLANE - 5, 70, PLANE - 5), leaf(60, PLANE + 5, 102, PLANE + 5));
+    o.push(arrow(40, 64, PLANE - 15), arrow(90, 66, PLANE + 15));
+  } else if (!two) {
+    /* bi-fold: two panels pivot on the left jamb and fold on the track */
+    o.push(wall(2, 40), wall(88, 40));
+    o.push(dash(65, PLANE, 88, PLANE));
+    o.push(leaf(42, PLANE, 53.5, PLANE - 11), leaf(53.5, PLANE - 11, 65, PLANE));
+    o.push(pivot(42), arrow(82, 62, 64));
+  } else {
+    /* a pair of bi-folds: two panels from each jamb */
+    o.push(wall(2, 28), wall(100, 28));
+    o.push(dash(48, PLANE, 82, PLANE));
+    o.push(leaf(30, PLANE, 39, PLANE - 10), leaf(39, PLANE - 10, 48, PLANE));
+    o.push(leaf(100, PLANE, 91, PLANE - 10), leaf(91, PLANE - 10, 82, PLANE));
+    o.push(pivot(30), pivot(100));
+  }
+  var label = two ? spec.pairLabel : spec.label;
+  return '<svg class="swingart swingkind" viewBox="0 0 130 114" width="' + f(w) +
+           '" height="' + f(w * 114 / 130) + '" role="img" aria-label="' + label + '" focusable="false">' +
+    o.join('') +
+    '<text x="65" y="108" font-size="12" text-anchor="middle" fill="currentColor" font-weight="600">' +
+      label + '</text>' +
+  '</svg>';
+}
+/* TK-PHONE-BEGIN - FIX168: everything from here to TK-PHONE-END is copied,
+   unchanged, into the takeoff app for the phone (takeoff-site/build.js), so
+   the phone and OPS run ONE takeoff, never two that drift. fix168test fails
+   if takeoff-site/index.html is not what build.js makes from this file. */
+/* =====================================================================
+   FIX166 - THE HOUSE TAKEOFF. 15 December 2026.
+
+   Andy: "I need a way to do a takeoff for a house order that I can upload,
+   so that you can easily cross-reference information that I take from the
+   house ... not typing out the entire thing ... a series of buttons." As
+   buttons: "My phone", "A new estimate", walls "Either - a switch per
+   house", and "Yes, I'll get the REEKON T1" (a digital tape that types its
+   reading into whatever box is selected - keyboard mode).
+
+   Read off his last ~95 Codel door lines first: primed, finger-joint jamb,
+   no hardware, 2-3/8 bore, mortise radius, full lip strike and black hinges
+   were the same on every door. Only width, height, hand, jamb and the kind of
+   door changed. So the house is set once and each door is room -> width ->
+   hand: the door is added on the tap that completes it.
+
+   Codel's own part number is the door: material + style + (20M fire) +
+   width + height (PR84912680 = primed 8491, 2/6 x 8/0). The takeoff writes
+   those, so Codel's quote can be checked against it door by door (tkCheck).
+   The doors land on the estimate UNPRICED (source Takeoff) - never $0.
+
+   FIX168, 16 December 2026. Andy: "it is uncommon to be outside of the
+   standard measurements I would suggest we put in a 4 9/16 box a 6 and 9/16
+   box a 6 and 13/16 box and a button for custom", then "this will cover 99%
+   of the frame sizes that I order". So the wall is no longer measured - no
+   Wall box, no Drywall up / Framing only switch - and the jamb is a tap.
+   And: "I don't always have data when I'm doing take offs the program will
+   need to be able to run independent of internet connection" - his button,
+   "Home-screen app". OPS lives on Google's servers and cannot open with no
+   signal, so this same code also runs as a small app on his phone
+   (takeoff-site/), which sends its doors to OPS by copy and paste
+   ("From the phone app" here). TK_PHONE is true only in that app.
+   ===================================================================== */
+var TK_KEY = 'gops.takeoff.v1';
+var TK_ON_PHONE = (typeof TK_PHONE !== 'undefined' && TK_PHONE === true);
+/* The three jambs he orders (FIX168). 4-9/16 and 6-9/16 are Codel's stock
+   jambs. Codel writes 6-13/16 as a CUSTOM jamb ("Custom Jamb Size = 6 13/16-in"
+   on his quotes), so that button stores a custom jamb of 6-13/16 and the check
+   against Codel's quote reads both sides the same way. */
+var TK_JAMBS = [ { l:'4-9/16', c:null }, { l:'6-9/16', c:null }, { l:'6-13/16', c:6.8125 } ];
+/* A custom jamb outside this is a typo, not a jamb - it is not taken. */
+var TK_JAMB_MIN = 2, TK_JAMB_MAX = 12;
+var TK_MATERIALS = [ { c:'PR', l:'Primed' }, { c:'KA', l:'Knotty Alder' }, { c:'VG', l:'VG Fir' } ];
+/* the styles on his Codel quotes, with Codel's own word for each */
+var TK_STYLES = [ { c:'8401', w:'Shaker' }, { c:'8402', w:'Shaker' }, { c:'8403', w:'Shaker' },
+                  { c:'8405', w:'Shaker' }, { c:'8433', w:'Shaker' }, { c:'8491', w:'2-Step' } ];
+/* inches -> Codel's two-digit code and the label. 2/10 is "21" on Codel's codes (PR84912180). */
+var TK_WIDTHS = [ { i:18, c:'16', l:'1/6' }, { i:20, c:'18', l:'1/8' }, { i:24, c:'20', l:'2/0' },
+                  { i:28, c:'24', l:'2/4' }, { i:30, c:'26', l:'2/6' }, { i:32, c:'28', l:'2/8' },
+                  { i:34, c:'21', l:'2/10' }, { i:36, c:'30', l:'3/0' } ];
+var TK_PAIRS  = [ { i:48, c:'40', l:'4/0' }, { i:60, c:'50', l:'5/0' }, { i:72, c:'60', l:'6/0' } ];
+var TK_HEIGHTS = [ { i:80, c:'68', l:'6/8' }, { i:84, c:'70', l:'7/0' }, { i:96, c:'80', l:'8/0' } ];
+var TK_TYPES = [ { c:'single', l:'Single' }, { c:'closet', l:'Closet pair' }, { c:'pair', l:'Active pair' },
+                 { c:'pocket', l:'Pocket' }, { c:'fire', l:'Fire' } ];
+var TK_ROOMS = ['Bedroom', 'Bath', 'Closet', 'Master', 'Master bath', 'Master closet', 'Laundry', 'Pantry',
+                'Office', 'Hall', 'Linen', 'Garage', 'Utility', 'Bonus', 'Basement'];
+var TK_HINGES = ['Black', 'Satin Nickel'];
+
+/* PURE. What the tape, the laser (or a thumb) typed, in inches: 33, 33.5,
+   33 1/2, 33-1/2, 33 1/2", 2' 9-1/2", 851 mm, 85.1 cm - and since FIX167
+   (Andy, 16 Dec 2026, "Yes, read any unit") 0.851 m and decimal feet,
+   2.79 ft or 2.79'. Anything else is null - never a guess. A comma is
+   never read as a decimal point: 1,045 mm could be either. */
+function tkInches(raw){
+  var s = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();
+  if(!s) return null;
+  s = s.replace(/[″”“]/g, '"').replace(/[′’‘]/g, "'")
+       .replace(/½/g, ' 1/2').replace(/¼/g, ' 1/4').replace(/¾/g, ' 3/4')
+       .replace(/\s+/g, ' ').trim();
+  var mm = /^(\d+(?:\.\d+)?)\s*mm$/.exec(s); if(mm) return tkSane(Number(mm[1]) / 25.4);
+  var cm = /^(\d+(?:\.\d+)?)\s*cm$/.exec(s); if(cm) return tkSane(Number(cm[1]) / 2.54);
+  var me = /^(\d+(?:\.\d+)?|\.\d+)\s*(?:m|metres?|meters?)$/.exec(s); if(me) return tkSane(Number(me[1]) * 1000 / 25.4);
+  var ft = 0;
+  var f = /^(\d+(?:\.\d+)?|\.\d+)\s*(?:'|ft|feet|foot)\s*-?\s*(.*)$/.exec(s);
+  if(f){
+    ft = Number(f[1]); s = f[2].trim();
+    if(!s) return tkSane(ft * 12);
+    /* 2.5' 3" is not a way anybody writes a length - refused, not added up */
+    if(f[1].indexOf('.') >= 0) return null;
+  }
+  s = s.replace(/\s*(?:"|in|inch|inches)$/, '').trim();
+  var r = /^(\d+(?:\.\d+)?)(?:[ -]+(\d+)\/(\d+))?$/.exec(s);
+  if(r){
+    var v = Number(r[1]);
+    if(r[2] !== undefined){
+      if(r[1].indexOf('.') >= 0 || Number(r[3]) === 0) return null;
+      v += Number(r[2]) / Number(r[3]);
+    }
+    return tkSane(ft * 12 + v);
+  }
+  var q = /^(\d+)\/(\d+)$/.exec(s);
+  if(q && Number(q[2])) return tkSane(ft * 12 + Number(q[1]) / Number(q[2]));
+  return null;
+}
+function tkSane(n){ return (isFinite(n) && n > 0 && n < 400) ? n : null; }
+/* PURE. FIX167. A reading that cannot be an opening, a height or a wall in
+   inches is nearly always the right number in the wrong unit - a laser on
+   metres typing 0.851 with no "m", or on millimetres typing 851. It picks
+   NOTHING: '' when the reading is plausible, else what is wrong with it.
+   raw is what was typed: a bare number too big for tkInches (851, 2045)
+   is still judged, so it is told about its unit, not just "could not read". */
+var TK_ODD = { w:[12, 100, 'an opening'], h:[40, 120, 'a height'] };   /* FIX168: no wall box any more */
+function tkOddReading(k, n, raw){
+  var r = TK_ODD[k], t = String(raw === null || raw === undefined ? '' : raw).trim();
+  if(!r) return '';
+  if((n === null || n === undefined) && /^\d+(?:\.\d+)?$/.test(t)) n = Number(t);
+  if(n === null || n === undefined || !isFinite(n)) return '';
+  if(n < r[0]) return 'too small to be ' + r[2] + ' in inches';
+  if(n > r[1]) return 'too big to be ' + r[2] + ' in inches';
+  return '';
+}
+
+/* PURE. Inches to the nearest 1/16, written the way he writes it: 33-1/2. */
+function tkFrac(n){
+  if(n === null || n === undefined || !isFinite(Number(n))) return '';
+  var t = Math.round(Number(n) * 16), whole = Math.floor(t / 16), rem = t - whole * 16, den = 16;
+  while(rem && rem % 2 === 0){ rem /= 2; den /= 2; }
+  if(!rem) return String(whole);
+  return (whole ? whole + '-' : '') + rem + '/' + den;
+}
+function tkWidthList(type){ return (type === 'closet' || type === 'pair') ? TK_PAIRS : TK_WIDTHS; }
+function tkWidthBy(i, type){ var L = tkWidthList(type); for(var k = 0; k < L.length; k++) if(L[k].i === i) return L[k]; return null; }
+function tkHeightBy(i){ for(var k = 0; k < TK_HEIGHTS.length; k++) if(TK_HEIGHTS[k].i === i) return TK_HEIGHTS[k]; return null; }
+
+/* PURE. The door an opening takes. Codel's unit is the door + 1-1/2" wide
+   (an active pair + 2") - 2/8 is 33-1/2 on his quotes - and wants at least
+   1/4" to shim, so the biggest door whose unit leaves 1/4" is the one. More
+   than 1-1/4" to spare is said, never fixed. */
+function tkWidthFor(ro, type){
+  var L = tkWidthList(type), add = (type === 'pair') ? 2 : 1.5, best = null;
+  if(ro === null || ro === undefined || !isFinite(ro)) return { w:null, why:'' };
+  for(var k = 0; k < L.length; k++) if(L[k].i + add + 0.25 <= ro + 1e-9) best = L[k];
+  if(!best) return { w:null, why:tkFrac(ro) + '" opening is too small for a ' + L[0].l };
+  var gap = ro - (best.i + add);
+  return { w:best, gap:gap, why:tkFrac(ro) + '" opening → <b>' + best.l + '</b>' +
+           (gap > 1.25 ? ' &mdash; ' + tkFrac(gap) + '" to spare, check it' : '') };
+}
+/* PURE. Same for the height: the unit is the door + 1-5/8 (8/0 is 97-5/8). */
+function tkHeightFor(ro){
+  var best = null, add = 1.625;
+  if(ro === null || ro === undefined || !isFinite(ro)) return { h:null, why:'' };
+  for(var k = 0; k < TK_HEIGHTS.length; k++) if(TK_HEIGHTS[k].i + add + 0.25 <= ro + 1e-9) best = TK_HEIGHTS[k];
+  if(!best) return { h:null, why:tkFrac(ro) + '" high is too low for a 6/8' };
+  var gap = ro - (best.i + add);
+  return { h:best, gap:gap, why:tkFrac(ro) + '" high → <b>' + best.l + '</b>' +
+           (gap > 1.5 ? ' &mdash; ' + tkFrac(gap) + '" over, a cut-down or a taller door?' : '') };
+}
+/* PURE. FIX168. Put one of the jamb buttons on a door: a stock jamb is its
+   label; 6-13/16 is a custom jamb of 6-13/16 (Codel's word for it); "custom"
+   empties the size so he types it. Anything else is not a jamb and changes
+   nothing. Returns the door. */
+function tkJambPut(d, v){
+  if(!d) return d;
+  if(v === 'custom'){ d.jamb = 'custom'; d.jambC = null; return d; }
+  for(var k = 0; k < TK_JAMBS.length; k++){
+    if(TK_JAMBS[k].l !== v) continue;
+    if(TK_JAMBS[k].c){ d.jamb = 'custom'; d.jambC = TK_JAMBS[k].c; } else { d.jamb = v; d.jambC = null; }
+    return d;
+  }
+  return d;
+}
+/* PURE. Which jamb button a door's jamb is: a button's label, or 'custom'. */
+function tkJambIs(d){
+  if(!d || d.jamb !== 'custom') return d ? d.jamb : '';
+  for(var k = 0; k < TK_JAMBS.length; k++)
+    if(TK_JAMBS[k].c && Math.abs(Number(d.jambC) - TK_JAMBS[k].c) < 1e-6) return TK_JAMBS[k].l;
+  return 'custom';
+}
+function tkJambOk(n){ n = Number(n); return isFinite(n) && n >= TK_JAMB_MIN && n <= TK_JAMB_MAX; }
+
+function tkBlankHouse(){
+  return { builder:'', job:'', addr:'', date:(typeof isoDate === 'function' ? isoDate(new Date()) : ''),
+           material:'PR', style:'', styleOther:'', height:96, jamb:'4-9/16', hinge:'Black', hingeOther:'',
+           set:false };
+}
+function tkBlankDoor(house){
+  house = house || {};
+  var d = { room:'', type:'single', w:null, h:Number(house.height) || 96, hand:'',
+            jamb:'4-9/16', jambC:null, meas:{ w:null, h:null } };
+  return tkJambPut(d, house.jamb || '4-9/16');
+}
+function tkStyleOf(house){
+  var o = String(house.styleOther || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return o || String(house.style || '');
+}
+function tkStyleWord(code){ for(var k = 0; k < TK_STYLES.length; k++) if(TK_STYLES[k].c === code) return TK_STYLES[k].w; return ''; }
+function tkMatName(c){ for(var k = 0; k < TK_MATERIALS.length; k++) if(TK_MATERIALS[k].c === c) return TK_MATERIALS[k].l; return c; }
+function tkHingeOf(house){ return String(house.hingeOther || '').trim() || house.hinge || 'Black'; }
+function tkNeedsHand(type){ return type === 'single' || type === 'pair' || type === 'fire'; }
+
+/* PURE. What is still missing before this door can go on the list. */
+function tkMissing(d){
+  if(!d) return 'a door';
+  if(!d.w || !tkWidthBy(Number(d.w), d.type)) return 'the width';
+  if(tkNeedsHand(d.type) && d.hand !== 'L' && d.hand !== 'R') return 'the hand';
+  if(!tkHeightBy(Number(d.h))) return 'the height';
+  if(d.type !== 'pocket' && d.jamb === 'custom' && !tkJambOk(d.jambC)) return 'the custom jamb size (' + TK_JAMB_MIN + '" to ' + TK_JAMB_MAX + '")';
+  return '';
+}
+/* PURE. Codel's part number: PR + 8491 + (20M) + 26 + 80. */
+function tkCode(house, d){
+  var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h));
+  if(!w || !h) return '';
+  return String(house.material || 'PR') + tkStyleOf(house) + (d.type === 'fire' ? '20M' : '') + w.c + h.c;
+}
+/* PURE. The swing code the estimate draws (EST_SWINGS). */
+function tkSwing(d){
+  if(d.type === 'pocket') return 'POCKET';
+  if(d.type === 'closet') return 'BA';
+  if(d.hand !== 'L' && d.hand !== 'R') return '';
+  return d.hand + 'H' + (d.type === 'pair' ? 'A' : '');
+}
+function tkJambText(d){
+  if(d.type === 'pocket') return '';
+  return d.jamb === 'custom' ? 'custom ' + tkFrac(d.jambC) : d.jamb;
+}
+/* PURE. The line's words, in Codel's own order and wording, so the quote
+   that comes back reads the same way. */
+function tkDesc(house, d){
+  var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h)), st = tkStyleOf(house);
+  var p = [(w ? w.l : '?') + 'x', h ? h.l : '?', tkMatName(house.material)];
+  if(tkStyleWord(st)) p.push(tkStyleWord(st));
+  p.push(st);
+  if(d.type === 'pocket') p.push('No Handing');
+  else if(d.type === 'closet') p.push('Both Active');
+  else p.push((d.hand === 'L' ? 'L-H' : 'R-H') + (d.type === 'pair' ? ' Active' : '') + ' Inswing');
+  if(d.type !== 'pocket') p.push(d.jamb === 'custom' ? 'Custom Jamb Size = ' + tkFrac(d.jambC) + '-in' : d.jamb + '-in');
+  if(d.type === 'single') p.push('Hardware = No Hardware', 'Single Bore 2-3/8 Backset');
+  if(d.type === 'closet') p.push('Hardware = Roller Catch');
+  if(d.type === 'pair') p.push('Hardware = Astragal', 'Single Bore 2-3/8 Backset', 'Passive Door Bore = No Bore');
+  if(d.type === 'fire') p.push('20 Min Fire Rated', 'Single Bore 2-3/8 Backset');
+  if(d.type === 'pocket') p.push('No Bore', 'Hinge Type = None');
+  else p.push('Hinge Type = ' + (d.type === 'fire' ? 'Self-Closing' : 'Standard'), tkHingeOf(house));
+  p.push('Comment/Room ' + (d.room || 'None Assigned'));
+  return p.join(',');
+}
+/* PURE. What was measured, for the line's internal Notes - never printed. */
+function tkNotes(house, d){
+  var m = d.meas || {}, bits = [];
+  if(m.w !== null && m.w !== undefined) bits.push('opening ' + tkFrac(m.w) + (m.h ? ' x ' + tkFrac(m.h) : '') + '"');
+  else if(m.h) bits.push('opening height ' + tkFrac(m.h) + '"');
+  return 'House takeoff ' + (house.date || '') + (bits.length ? ' - ' + bits.join(', ') : '');
+}
+function tkLine(house, d){
+  return { source:'Takeoff', productId:tkCode(house, d), description:tkDesc(house, d), qty:1, uom:'EA',
+           unitCost:'', category:'Doors', swing:tkSwing(d), notes:tkNotes(house, d) };
+}
+/* PURE. The next free name: a second "Bath" is "Bath 2". */
+function tkRoomName(base, doors){
+  base = String(base || '').trim();
+  if(!base) return '';
+  var taken = {};
+  (doors || []).forEach(function(x){ if(x && x.room) taken[String(x.room).toLowerCase()] = true; });
+  if(!taken[base.toLowerCase()]) return base;
+  for(var n = 2; n < 100; n++) if(!taken[(base + ' ' + n).toLowerCase()]) return base + ' ' + n;
+  return base;
+}
+function tkDoorText(house, d){
+  var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h)), t = '';
+  for(var k = 0; k < TK_TYPES.length; k++) if(TK_TYPES[k].c === d.type) t = TK_TYPES[k].l;
+  var hand = d.type === 'closet' ? 'both active' : d.type === 'pocket' ? '' :
+             (d.hand === 'L' ? 'left' : 'right') + (d.type === 'pair' ? ' active' : '');
+  return (w ? w.l : '?') + ' x ' + (h ? h.l : '?') + ' ' + t.toLowerCase() + (hand ? ', ' + hand : '') +
+         (tkJambText(d) ? ', ' + tkJambText(d) + ' jamb' : '');
+}
+/* PURE. The whole takeoff in words, for the estimate's internal Notes - the
+   record that stays even after Codel's lines replace the takeoff doors. */
+function tkSummary(house, doors){
+  var head = 'House takeoff ' + (house.date || '') + ' - ' + doors.length + (doors.length === 1 ? ' door' : ' doors') +
+             ', ' + tkMatName(house.material) + ' ' + tkStyleOf(house) + ', hinges ' + tkHingeOf(house) + ':';
+  return [head].concat(doors.map(function(d, i){
+    var m = d.meas || {}, mt = [];
+    if(m.w) mt.push('opening ' + tkFrac(m.w) + (m.h ? ' x ' + tkFrac(m.h) : ''));
+    else if(m.h) mt.push('opening height ' + tkFrac(m.h));
+    return (i + 1) + '. ' + (d.room || 'No room') + ': ' + tkDoorText(house, d) + ' [' + tkCode(house, d) + ']' +
+           (mt.length ? ' (' + mt.join(', ') + ')' : '');
+  })).join('\n');
+}
+
+/* ---- FIX169: the Codel order sheet ----
+   Andy, 16 Dec 2026: "Is there a specific format that would aid being able to
+   use this information to place the order with codell". His buttons: "I key
+   it into Esti-Mate" and "One line per door" - every door keeps its own
+   Comment/Room so Codel's tag says where it goes. Codel's Esti-Mate (WTS
+   Paradigm) takes no dealer file, so this is a sheet to read straight down
+   while keying: what is the same on every door once at the top, then one
+   numbered line per door in Codel's words, like doors together, a tick box
+   each. Nothing here is sent anywhere. */
+var TK_SHEET_KIND = { single:'Single', fire:'Fire - 20 Min Fire Rated, Self-Closing hinges',
+  pair:'Active pair - Astragal, passive door no bore', closet:'Closet pair - Both Active, Roller Catch',
+  pocket:'Pocket - No Handing, No Bore, no hinges' };
+/* read off his last ~95 Codel door lines (15 Dec) - the same on every one, so
+   shown as his usual, to check, never as something the takeoff measured */
+var TK_SHEET_USUAL = 'Primed Finger Joint jamb, Mortise Radius edge, Full Lip Radius strike';
+function tkSheetHand(d){
+  if(d.type === 'pocket') return '';
+  if(d.type === 'closet') return 'Both Active';
+  return (d.hand === 'L' ? 'L-H' : d.hand === 'R' ? 'R-H' : '?') + (d.type === 'pair' ? ' Active' : '') + ' Inswing';
+}
+function tkSheetJamb(d){
+  if(d.type === 'pocket') return '';
+  return d.jamb === 'custom' ? 'Custom Jamb Size = ' + tkFrac(d.jambC) + '-in' : d.jamb + '-in';
+}
+/* PURE. The sheet: who and where, what is the same on every door, then one row
+   a door - like doors together (kind, width, height, hand, jamb), the
+   takeoff's own number kept so a row can be found on the list. */
+function tkSheet(house, doors){
+  doors = doors || [];
+  var kinds = TK_TYPES.map(function(t){ return t.c; });
+  var rows = doors.map(function(d, i){
+    var w = tkWidthBy(Number(d.w), d.type), h = tkHeightBy(Number(d.h));
+    return { i:i, n:i + 1, code:tkCode(house, d), size:(w ? w.l : '?') + ' x ' + (h ? h.l : '?'),
+             kind:TK_SHEET_KIND[d.type] || d.type, hand:tkSheetHand(d), jamb:tkSheetJamb(d),
+             room:String(d.room || '').trim() || 'None Assigned', keyed:!!d.keyed,
+             _k:kinds.indexOf(d.type), _w:Number(d.w) || 0, _h:Number(d.h) || 0 };
+  });
+  rows.sort(function(a, b){
+    return (a._k - b._k) || (a._w - b._w) || (a._h - b._h) || (a.hand < b.hand ? -1 : a.hand > b.hand ? 1 : 0) ||
+           (a.jamb < b.jamb ? -1 : a.jamb > b.jamb ? 1 : 0) || (a.i - b.i);
+  });
+  var say = { single:['single', 'singles'], closet:['closet pair', 'closet pairs'], pair:['active pair', 'active pairs'],
+              pocket:['pocket', 'pockets'], fire:['fire door', 'fire doors'] };
+  var counts = TK_TYPES.map(function(t){
+    var c = doors.filter(function(d){ return d.type === t.c; }).length;
+    return c ? c + ' ' + (say[t.c] ? say[t.c][c === 1 ? 0 : 1] : t.l) : '';
+  }).filter(Boolean);
+  var st = tkStyleOf(house), anySingle = doors.some(function(d){ return d.type === 'single'; });
+  var common = [
+    'Material: ' + tkMatName(house.material),
+    'Style: ' + st + (tkStyleWord(st) ? ' ' + tkStyleWord(st) : ''),
+    'Hinges: Standard, ' + tkHingeOf(house) + (doors.some(function(d){ return d.type === 'fire'; }) ? ' (fire doors Self-Closing)' : '')
+  ];
+  if(anySingle) common.push('Singles: Hardware = No Hardware, Single Bore 2-3/8 Backset');
+  common.push('Your usual - check it: ' + TK_SHEET_USUAL);
+  return { head:{ job:house.job || '', builder:house.builder || '', addr:house.addr || '', date:house.date || '' },
+           count:doors.length, counts:counts, common:common,
+           rows:rows.map(function(r){ delete r._k; delete r._w; delete r._h; return r; }) };
+}
+/* PURE. The same sheet as plain text - to copy into a note beside Esti-Mate. */
+function tkSheetText(s){
+  var head = 'CODEL ORDER - ' + (s.head.job || 'No job name') + (s.head.builder ? ' - ' + s.head.builder : '') +
+             (s.head.addr ? ' - ' + s.head.addr : '') + (s.head.date ? ' - ' + s.head.date : '');
+  var lines = [head, s.count + (s.count === 1 ? ' door' : ' doors') + (s.counts.length ? ': ' + s.counts.join(', ') : ''), 'Same on every door:']
+    .concat(s.common.map(function(c){ return '  ' + c; }));
+  s.rows.forEach(function(r, k){
+    lines.push((k + 1) + '. [' + (r.keyed ? 'x' : ' ') + '] ' + r.code + '  ' + r.size + '  ' + r.kind +
+               (r.hand ? '  ' + r.hand : '') + (r.jamb ? '  ' + r.jamb : '') + '  Comment/Room ' + r.room + '  (takeoff #' + r.n + ')');
+  });
+  return lines.join('\n');
+}
+
+/* ---- the check against Codel's quote ---- */
+/* PURE. A line read for the check: its code (Codel's old "EC" tag dropped -
+   the same door, Andy), hand, jamb and room. */
+function tkLineFacts(L){
+  var desc = String((L && L.description) || '');
+  var code = String((L && L.productId) || '').toUpperCase().replace(/\s+/g, '').replace(/EC(?=\d{4}$)/, '');
+  var jm = /Custom Jamb Size\s*=\s*([\d\- \/]+?)\s*-?\s*in/i.exec(desc), jamb = '';
+  if(jm) jamb = 'custom ' + tkFrac(tkInches(jm[1].replace(/\s+/g, ' ').trim()));
+  else { var js = /(\d+-\d+\/\d+)\s*-\s*in\b/i.exec(desc); if(js) jamb = js[1]; }
+  /* the room, read by the ONE Comment/Room splitter the papers use */
+  var rm = (typeof PAPER_COMMENT_RE !== 'undefined') ? PAPER_COMMENT_RE.exec(desc) : null;
+  var room = rm ? String(rm[2] || '').replace(/\s+/g, ' ').trim() : '';
+  return { code:code, swing:String((L && L.swing) || '').toUpperCase(), jamb:jamb,
+           room:room, roomKey:room.toLowerCase().replace(/[^a-z0-9]/g, '') };
+}
+/* PURE. Door by door: the takeoff lines against Codel's. Each takeoff door is
+   matched once, in this order - same room and part; then same part, hand and
+   jamb in any room; then same room; then same part. What is left is missing
+   from the quote, or on the quote and not in the takeoff. Nothing is
+   changed here - it only says. */
+function tkCheck(lines){
+  var tk = [], cd = [];
+  (lines || []).forEach(function(L){
+    if(!L) return;
+    if(L.source === 'Takeoff') tk.push({ line:L, f:tkLineFacts(L) });
+    else if(L.source === 'Codel' && L.productId && String(L.productId).toUpperCase() !== 'FREIGHT'){
+      var n = Math.max(1, Math.min(50, Math.round(Number(L.qty) || 1)));
+      for(var k = 0; k < n; k++) cd.push({ line:L, f:tkLineFacts(L), used:false });
+    }
+  });
+  var rows = [];
+  function diffs(a, b){
+    var out = [];
+    if(a.code !== b.code) out.push('part ' + a.code + ' on the takeoff, ' + b.code + ' on Codel’s');
+    if(a.swing && b.swing && a.swing !== b.swing) out.push('hand ' + a.swing + ' on the takeoff, ' + b.swing + ' on Codel’s');
+    if(a.jamb && b.jamb && a.jamb !== b.jamb) out.push('jamb ' + a.jamb + ' on the takeoff, ' + b.jamb + ' on Codel’s');
+    return out;
+  }
+  var passes = [
+    function(a, b){ return a.roomKey && a.roomKey === b.roomKey && a.code === b.code; },
+    function(a, b){ return a.code === b.code && (!a.swing || !b.swing || a.swing === b.swing) && (!a.jamb || !b.jamb || a.jamb === b.jamb); },
+    function(a, b){ return a.roomKey && a.roomKey === b.roomKey; },
+    function(a, b){ return a.code === b.code; }
+  ];
+  var done = tk.map(function(){ return false; });
+  passes.forEach(function(match){
+    tk.forEach(function(t, i){
+      if(done[i]) return;
+      for(var k = 0; k < cd.length; k++){
+        if(cd[k].used || !match(t.f, cd[k].f)) continue;
+        cd[k].used = true; done[i] = true;
+        var d = diffs(t.f, cd[k].f);
+        rows.push({ status:d.length ? 'diff' : 'ok', t:t.line, c:cd[k].line, room:t.f.room || cd[k].f.room,
+                    why:d.join('; ') + (!d.length && t.f.roomKey && cd[k].f.roomKey && t.f.roomKey !== cd[k].f.roomKey
+                         ? 'room "' + t.f.room + '" on the takeoff, "' + cd[k].f.room + '" on Codel’s' : '') });
+        return;
+      }
+    });
+  });
+  tk.forEach(function(t, i){ if(!done[i]) rows.push({ status:'missing', t:t.line, c:null, room:t.f.room, why:'not on Codel’s quote' }); });
+  cd.forEach(function(c){ if(!c.used) rows.push({ status:'extra', t:null, c:c.line, room:c.f.room, why:'on Codel’s quote, not in the takeoff' }); });
+  var ok = rows.filter(function(r){ return r.status === 'ok'; }).length;
+  return { rows:rows, ok:ok, takeoff:tk.length, codel:cd.length,
+           flagged:rows.length - ok };
+}
+
+/* ---- FIX168: from the phone app to OPS, by copy and paste ---- */
+var TK_SEND_HEAD = 'GRAVITY HOUSE TAKEOFF 1';
+var TK_HOUSE_KEYS = ['builder', 'job', 'addr', 'date', 'material', 'style', 'styleOther', 'height', 'jamb', 'hinge', 'hingeOther'];
+/* PURE. The takeoff as text to paste into OPS: a heading line, then one line
+   of JSON carrying how many doors there are, so a paste that was cut short is
+   caught rather than loaded short. */
+function tkExportText(house, doors){
+  var h = {};
+  TK_HOUSE_KEYS.forEach(function(k){ h[k] = house && house[k] !== undefined ? house[k] : ''; });
+  var ds = (doors || []).map(function(d){
+    var m = d.meas || {};
+    return { room:d.room || '', type:d.type, w:d.w, h:d.h, hand:d.hand || '', jamb:d.jamb, jambC:d.jambC === undefined ? null : d.jambC,
+             meas:{ w:m.w === undefined ? null : m.w, h:m.h === undefined ? null : m.h } };
+  });
+  return TK_SEND_HEAD + '\n' + JSON.stringify({ n:ds.length, house:h, doors:ds });
+}
+/* PURE. Read what was pasted. Every door is checked against the same lists
+   the buttons draw from; one that does not fit refuses the WHOLE paste and
+   says which and why - an import that does not reconcile is refused (CLAUDE
+   §2), and a door quietly dropped is a door missing off the order. */
+function tkImportText(text){
+  var s = String(text === null || text === undefined ? '' : text);
+  var at = s.indexOf(TK_SEND_HEAD);
+  if(at < 0) return { ok:false, why:'That is not a takeoff from the phone app - it should start with ' + TK_SEND_HEAD + '.' };
+  var a = s.indexOf('{', at), b = s.lastIndexOf('}');
+  if(a < 0 || b < a) return { ok:false, why:'The takeoff was cut short - copy it again on the phone.' };
+  var o;
+  try { o = JSON.parse(s.slice(a, b + 1).replace(/[\r\n]+/g, '')); } catch(e){ return { ok:false, why:'The takeoff was cut short or changed - copy it again on the phone.' }; }
+  if(!o || typeof o !== 'object' || !o.house || !Array.isArray(o.doors)) return { ok:false, why:'The takeoff was cut short or changed - copy it again on the phone.' };
+  if(Number(o.n) !== o.doors.length) return { ok:false, why:'The takeoff says ' + o.n + ' doors but ' + o.doors.length + ' arrived - copy it again on the phone.' };
+  if(!o.doors.length) return { ok:false, why:'There are no doors in that takeoff.' };
+  var str = function(v, max){ return String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); };
+  var hi = o.house, h = {};
+  h.builder = str(hi.builder, 120); h.job = str(hi.job, 120); h.addr = str(hi.addr, 200);
+  h.date = /^\d{4}-\d{2}-\d{2}$/.test(String(hi.date || '')) ? String(hi.date) : '';
+  if(!TK_MATERIALS.some(function(m){ return m.c === hi.material; })) return { ok:false, why:'The material "' + str(hi.material, 20) + '" is not one OPS knows.' };
+  h.material = hi.material;
+  h.style = str(hi.style, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  h.styleOther = str(hi.styleOther, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if(!h.style && !h.styleOther) return { ok:false, why:'The house has no style.' };
+  if(!tkHeightBy(Number(hi.height))) return { ok:false, why:'The house height is not 6/8, 7/0 or 8/0.' };
+  h.height = Number(hi.height);
+  if(!TK_JAMBS.some(function(j){ return j.l === hi.jamb; })) return { ok:false, why:'The house jamb "' + str(hi.jamb, 20) + '" is not one of the jamb buttons.' };
+  h.jamb = hi.jamb;
+  h.hinge = TK_HINGES.indexOf(hi.hinge) >= 0 ? hi.hinge : 'Black';
+  h.hingeOther = str(hi.hingeOther, 40);
+  if(TK_HINGES.indexOf(hi.hinge) < 0 && !h.hingeOther) return { ok:false, why:'The hinge colour "' + str(hi.hinge, 20) + '" is not one OPS knows.' };
+  var doors = [], num = function(v){ return v === null || v === undefined || v === '' ? null : (isFinite(Number(v)) && Number(v) > 0 ? Number(v) : NaN); };
+  for(var i = 0; i < o.doors.length; i++){
+    var x = o.doors[i] || {}, say = 'Door ' + (i + 1) + (x.room ? ' (' + str(x.room, 60) + ')' : '') + ': ';
+    if(!TK_TYPES.some(function(t){ return t.c === x.type; })) return { ok:false, why:say + 'the kind of door is not one OPS knows.' };
+    var d = { room:str(x.room, 60), type:x.type, w:Number(x.w), h:Number(x.h), hand:'', jamb:'4-9/16', jambC:null, meas:{ w:null, h:null } };
+    if(!tkWidthBy(d.w, d.type)) return { ok:false, why:say + 'the width is not one of the width buttons for that kind of door.' };
+    if(!tkHeightBy(d.h)) return { ok:false, why:say + 'the height is not 6/8, 7/0 or 8/0.' };
+    if(tkNeedsHand(d.type)){
+      if(x.hand !== 'L' && x.hand !== 'R') return { ok:false, why:say + 'it has no hand.' };
+      d.hand = x.hand;
+    }
+    if(d.type !== 'pocket'){
+      if(x.jamb === 'custom'){
+        if(!tkJambOk(x.jambC)) return { ok:false, why:say + 'the custom jamb is not a size between ' + TK_JAMB_MIN + '" and ' + TK_JAMB_MAX + '".' };
+        d.jamb = 'custom'; d.jambC = Math.round(Number(x.jambC) * 16) / 16;
+      } else if(TK_JAMBS.some(function(j){ return !j.c && j.l === x.jamb; })) d.jamb = x.jamb;
+      else return { ok:false, why:say + 'the jamb "' + str(x.jamb, 20) + '" is not one of the jamb buttons.' };
+    }
+    var m = x.meas || {}, mw = num(m.w), mh = num(m.h);
+    if(mw !== mw || mh !== mh) return { ok:false, why:say + 'a measurement is not a number.' };
+    d.meas = { w:mw, h:mh };
+    doors.push(d);
+  }
+  return { ok:true, house:h, doors:doors };
+}
+
+/* ---- state, kept on the phone so a lost signal or a reload loses nothing ---- */
+var TK = { house:tkBlankHouse(), doors:[], cur:null, editAt:-1, done:'', built:false, check:null, last:'' };
+TK.cur = tkBlankDoor(TK.house);
+function tkSave(){
+  try { localStorage.setItem(TK_KEY, JSON.stringify({ house:TK.house, doors:TK.doors, cur:TK.cur, editAt:TK.editAt, done:TK.done })); }
+  catch(e){}
+}
+function tkLoad(){
+  try {
+    var s = JSON.parse(localStorage.getItem(TK_KEY) || 'null');
+    if(s && s.house){
+      TK.house = Object.assign(tkBlankHouse(), s.house);
+      TK.doors = Array.isArray(s.doors) ? s.doors : [];
+      TK.cur = s.cur || tkBlankDoor(TK.house);
+      TK.editAt = Number(s.editAt) >= 0 ? Number(s.editAt) : -1;
+      TK.done = s.done || '';
+    }
+  } catch(e){}
+}
+
+function tkChip(g, v, label, on, sug){
+  return '<button type="button" class="tkchip' + (sug ? ' tksug' : '') + '" data-g="' + g + '" data-v="' + esc(String(v)) +
+         '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (sug ? ' title="what the opening takes"' : '') + '>' + label + '</button>';
+}
+function tkBuild(){
+  var p = $('#tkPanel'); if(!p || TK.built) return;
+  p.innerHTML =
+    '<div class="tkbar"><b>House takeoff</b><span class="fcount" id="tkCount"></span>' +
+      (TK_ON_PHONE ? '<span class="tksay tkoff" id="tkNet" style="margin:0 0 0 auto"></span>'
+                   : '<button type="button" class="chipbtn tkclose" data-tka="import" id="tkImpBtn">From the phone app</button>' +
+                     '<button type="button" class="chipbtn" data-tka="close">Close</button>') + '</div>' +
+    '<div class="tkbody">' +
+    (TK_ON_PHONE ? '' :
+    '<section id="tkImp" hidden><h4>From the phone app</h4>' +
+      '<p class="tksay">On the phone app press <b>Send to OPS</b>, then <b>Copy</b> (or Share it to yourself). Paste it here.</p>' +
+      '<div class="tksend"><textarea id="tk_imp" autocomplete="off" spellcheck="false" placeholder="GRAVITY HOUSE TAKEOFF 1 ..."></textarea>' +
+      '<div class="frow"><button type="button" class="btn-primary" data-tka="impgo" id="tkImpGo">Load these doors</button>' +
+      '<button type="button" class="chipbtn" data-tka="impx">Cancel</button></div></div>' +
+      '<p class="tksay" id="tkImpSay"></p></section>') +
+    '<section id="tkHouse"><h4>The house <button type="button" class="chipbtn" data-tka="house" id="tkHouseBtn" hidden>Change</button></h4>' +
+      '<p class="tksay" id="tkHouseSum" hidden></p>' +
+      '<div id="tkHouseForm">' +
+        '<div class="tkfields">' +
+          '<label>Builder<input class="fin" id="tk_builder" list="dl_estcust" autocomplete="off"></label>' +
+          '<label>Job<input class="fin" id="tk_job" autocomplete="off"></label>' +
+          '<label class="wide">Address<input class="fin" id="tk_addr" autocomplete="off"></label>' +
+          '<label>Date<input class="fin" type="date" id="tk_date"></label>' +
+        '</div>' +
+        '<div class="tkrow"><span class="tklbl">Material</span><div class="tkchips" id="tkg_material"></div></div>' +
+        '<div class="tkrow"><span class="tklbl">Style</span><div class="tkchips" id="tkg_style"></div></div>' +
+        '<div class="tkrow"><span class="tklbl">Height <em>most doors</em></span><div class="tkchips" id="tkg_hheight"></div></div>' +
+        '<div class="tkrow"><span class="tklbl">Jamb <em>most doors</em></span><div class="tkchips" id="tkg_hjamb"></div></div>' +
+        '<div class="tkrow"><span class="tklbl">Hinges</span><div class="tkchips" id="tkg_hinge"></div></div>' +
+        '<button type="button" class="btn-primary" data-tka="start">Start the doors</button> <span class="tksay" id="tkHouseSay"></span>' +
+      '</div></section>' +
+    '<section id="tkDoor" hidden><h4 id="tkDoorHead">Door 1</h4>' +
+      '<div class="tkrow"><span class="tklbl">Room</span><input class="fin" id="tk_room" autocomplete="off" placeholder="Tap one, or type it">' +
+        '<div class="tkchips" id="tkg_room" style="margin-top:7px"></div></div>' +
+      '<div class="tkrow"><span class="tklbl">Kind of door</span><div class="tkchips" id="tkg_type"></div></div>' +
+      '<div class="tkrow"><span class="tklbl">Measure <em>optional &mdash; tap a box, press the tape</em></span>' +
+        '<div class="tkmeas"><label>Opening width<input class="fin" id="tk_mw" data-m="w" autocomplete="off"></label>' +
+        '<label>Opening height<input class="fin" id="tk_mh" data-m="h" autocomplete="off"></label></div>' +
+        '<p class="tksay" id="tkMeasSay"></p></div>' +
+      '<div class="tkrow"><span class="tklbl">Width</span><div class="tkchips" id="tkg_w"></div></div>' +
+      '<div class="tkrow" id="tkHandRow"><span class="tklbl">Hand <em>the same Left and Right as Codel\u2019s L-H and R-H</em></span>' +
+        '<div class="tkchips tkhand" id="tkg_hand"></div></div>' +
+      '<div class="tkrow"><span class="tklbl">Height</span><div class="tkchips" id="tkg_h"></div></div>' +
+      '<div class="tkrow" id="tkJambRow"><span class="tklbl">Jamb</span><div class="tkchips" id="tkg_jamb"></div></div>' +
+      '<p class="tkstatus" id="tkStatus"></p>' +
+      '<div class="frow"><button type="button" class="chipbtn" data-tka="same">Same again</button>' +
+        '<button type="button" class="chipbtn" data-tka="mirror">Mirror &mdash; other hand</button>' +
+        '<button type="button" class="chipbtn" data-tka="undo">Undo last</button></div>' +
+    '</section>' +
+    '<section id="tkListBox"><h4>Doors <span class="fcount" id="tkListN"></span>' +
+      '<button type="button" class="chipbtn" data-tka="sheet" id="tkSheetBtn">Codel sheet</button></h4><ol class="tklist" id="tkList"></ol></section>' +
+    '<section id="tkSheet" class="tksheet" hidden></section>' +
+    (TK_ON_PHONE ?
+    '<section id="tkSend" hidden><h4>Send to OPS</h4>' +
+      '<p class="tksay">Copy this, open OPS when you have signal &mdash; <b>Estimates &rsaquo; Build an estimate &rsaquo; House takeoff &rsaquo; From the phone app</b> &mdash; and paste it. ' +
+      'Or Share it to yourself and paste it on the computer. The doors stay here until you press Start over.</p>' +
+      '<div class="tksend"><textarea id="tk_send" readonly spellcheck="false"></textarea>' +
+      '<div class="frow"><button type="button" class="btn-primary" data-tka="copy">Copy</button>' +
+      '<button type="button" class="chipbtn" data-tka="share" id="tkShare">Share</button></div></div>' +
+      '<p class="tksay" id="tkSendSay"></p></section>' : '') +
+    '</div>' +
+    '<div class="tkfoot">' + (TK_ON_PHONE ? '<button type="button" class="btn-primary" data-tka="send" id="tkFinish">Send to OPS</button>'
+                                          : '<button type="button" class="btn-primary" data-tka="finish" id="tkFinish">Put them on the estimate</button>') +
+      '<button type="button" class="chipbtn" data-tka="over" id="tkOver">Start over</button></div>';
+  TK.built = true;
+}
+/* Draw the buttons' state. The boxes he types in are never redrawn - a
+   redraw would throw away what the tape is typing. */
+function tkPaint(){
+  var p = $('#tkPanel'); if(!p || !TK.built) return;
+  var h = TK.house, d = TK.cur, set = function(id, html){ var el = $('#' + id); if(el) el.innerHTML = html; };
+  set('tkg_material', TK_MATERIALS.map(function(m){ return tkChip('material', m.c, esc(m.l), h.material === m.c); }).join(''));
+  set('tkg_style', TK_STYLES.map(function(s){ return tkChip('style', s.c, s.c + ' <small>' + esc(s.w) + '</small>', !h.styleOther && h.style === s.c); }).join('') +
+      '<input class="fin tkother" id="tk_styleother" placeholder="Other code" autocomplete="off" value="' + esc(h.styleOther || '') + '">');
+  set('tkg_hheight', TK_HEIGHTS.map(function(x){ return tkChip('hheight', x.i, x.l, Number(h.height) === x.i); }).join(''));
+  set('tkg_hjamb', TK_JAMBS.map(function(j){ return tkChip('hjamb', j.l, j.l, h.jamb === j.l); }).join(''));
+  set('tkg_hinge', TK_HINGES.map(function(c){ return tkChip('hinge', c, esc(c), !h.hingeOther && h.hinge === c); }).join('') +
+      '<input class="fin tkother" id="tk_hingeother" placeholder="Other colour" autocomplete="off" value="' + esc(h.hingeOther || '') + '">');
+  var hf = $('#tkHouseForm'), hb = $('#tkHouseBtn'), hs = $('#tkHouseSum'), ds = $('#tkDoor');
+  if(hf) hf.hidden = !!h.set; if(hb) hb.hidden = !h.set; if(ds) ds.hidden = !h.set;
+  if(hs){ hs.hidden = !h.set; hs.innerHTML = '<b>' + esc(h.job || 'No job name') + '</b>' + (h.builder ? ' &middot; ' + esc(h.builder) : '') +
+          '<br>' + esc(tkMatName(h.material)) + ' ' + esc(tkStyleOf(h)) + ' &middot; ' + (tkHeightBy(Number(h.height)) || {}).l +
+          ' &middot; ' + esc(h.jamb) + ' jamb &middot; ' + esc(tkHingeOf(h)) + ' hinges'; }
+  set('tkg_room', TK_ROOMS.map(function(r){ return tkChip('room', r, esc(r), false); }).join(''));
+  set('tkg_type', TK_TYPES.map(function(t){ return tkChip('type', t.c, esc(t.l), d.type === t.c); }).join(''));
+  var sw = tkWidthFor(d.meas && d.meas.w, d.type).w;
+  set('tkg_w', tkWidthList(d.type).map(function(x){
+    return tkChip('w', x.i, x.l, Number(d.w) === x.i, !!(sw && sw.i === x.i && Number(d.w) !== x.i));
+  }).join(''));
+  var handRow = $('#tkHandRow'), jambRow = $('#tkJambRow');
+  if(handRow) handRow.hidden = !tkNeedsHand(d.type);
+  if(jambRow) jambRow.hidden = d.type === 'pocket';
+  var act = d.type === 'pair' ? 'A' : '';
+  set('tkg_hand', ['L', 'R'].map(function(x){
+    var code = x + 'H' + act, pic = (typeof swingSvg_ === 'function') ? swingSvg_(code, 46) : '';
+    return tkChip('hand', x, pic + '<span>' + (x === 'L' ? 'Left' : 'Right') + (act ? ' active' : '') + '</span>', d.hand === x);
+  }).join(''));
+  set('tkg_h', TK_HEIGHTS.map(function(x){ return tkChip('h', x.i, x.l, Number(d.h) === x.i); }).join(''));
+  var jis = tkJambIs(d);
+  set('tkg_jamb', TK_JAMBS.map(function(j){ return tkChip('jamb', j.l, j.l, jis === j.l); }).join('') +
+      tkChip('jamb', 'custom', jis === 'custom' && d.jambC ? 'Custom ' + tkFrac(d.jambC) : 'Custom', jis === 'custom') +
+      '<input class="fin tkother" id="tk_jambc" placeholder="Custom, e.g. 7-1/4" inputmode="decimal" autocomplete="off" value="' +
+      esc(jis === 'custom' && d.jambC ? tkFrac(d.jambC) : '') + '"' + (jis === 'custom' ? '' : ' hidden') + '>');
+  var head = $('#tkDoorHead');
+  if(head) head.textContent = TK.editAt >= 0 ? 'Fixing door ' + (TK.editAt + 1) : 'Door ' + (TK.doors.length + 1);
+  var miss = tkMissing(d), st = $('#tkStatus');
+  if(st) st.innerHTML = TK.last ? TK.last : (miss ? 'Next: <b>' + miss + '</b>.' : '');
+  var n = TK.doors.length;
+  set('tkCount', n ? n + (n === 1 ? ' door' : ' doors') : '');
+  set('tkListN', n ? '(' + n + ')' : '');
+  set('tkList', TK.doors.map(function(x, i){
+    return '<li><b>' + esc(x.room || 'No room') + '</b> &mdash; ' + esc(tkDoorText(h, x)) +
+           '<span class="tkmeta">' + esc(tkCode(h, x)) + (x.meas && (x.meas.w || x.meas.h) ? ' &middot; ' + esc(tkNotes(h, x).replace(/^House takeoff \S*\s*-?\s*/, '')) : '') + '</span>' +
+           '<button type="button" class="chipbtn" data-tka="fix" data-i="' + i + '">Fix</button>' +
+           '<button type="button" class="chipbtn" data-tka="del" data-i="' + i + '">Remove</button></li>';
+  }).join(''));
+  var fin = $('#tkFinish'); if(fin) fin.disabled = !n;
+  var sb = $('#tkSheetBtn'); if(sb) sb.disabled = !n;
+  var sh = $('#tkSheet'); if(sh && !sh.hidden) tkSheetDraw();
+}
+/* FIX169: the Codel order sheet on the screen - drawn from tkSheet, ticked
+   as each door is keyed into Esti-Mate (the tick lives on the door, so it is
+   kept on this device with the takeoff; a door changed with Fix is unticked). */
+function tkSheetDraw(){
+  var el = $('#tkSheet'); if(!el) return;
+  var s = tkSheet(TK.house, TK.doors), done = s.rows.filter(function(r){ return r.keyed; }).length;
+  el.innerHTML = '<h4>Codel order sheet <span class="fcount">' + done + ' of ' + s.count + ' keyed</span></h4>' +
+    '<p class="tksay"><b>' + esc(s.head.job || 'No job name') + '</b>' + (s.head.builder ? ' &middot; ' + esc(s.head.builder) : '') +
+      (s.head.addr ? ' &middot; ' + esc(s.head.addr) : '') + (s.head.date ? ' &middot; ' + esc(s.head.date) : '') +
+      '<br>' + s.count + (s.count === 1 ? ' door' : ' doors') + (s.counts.length ? ': ' + esc(s.counts.join(', ')) : '') + '</p>' +
+    '<div class="tkcommon"><b>Same on every door</b><ul>' + s.common.map(function(c){ return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>' +
+    '<table class="tksheettbl"><thead><tr><th></th><th>#</th><th>Codel item</th><th>Size</th><th>Kind</th><th>Hand</th><th>Jamb</th><th>Comment/Room</th></tr></thead><tbody>' +
+    s.rows.map(function(r, k){
+      return '<tr class="' + (r.keyed ? 'tkkeyed' : '') + '"><td><input type="checkbox" data-tkk="' + r.i + '"' + (r.keyed ? ' checked' : '') +
+        ' aria-label="Keyed into Esti-Mate"></td><td>' + (k + 1) + '<span class="muted"> &middot; #' + r.n + '</span></td><td><b>' + esc(r.code) + '</b></td><td>' +
+        esc(r.size) + '</td><td>' + esc(r.kind) + '</td><td>' + esc(r.hand || '-') + '</td><td>' + esc(r.jamb || '-') + '</td><td><b>' + esc(r.room) + '</b></td></tr>';
+    }).join('') + '</tbody></table>' +
+    '<div class="frow"><button type="button" class="btn-primary" data-tka="sheetprint">Print</button>' +
+    '<button type="button" class="chipbtn" data-tka="sheetcopy">Copy as text</button>' +
+    '<button type="button" class="chipbtn" data-tka="sheethide">Hide</button></div>' +
+    '<p class="tksay" id="tkSheetSay"></p>';
+}
+function tkSheetKey(box){
+  var i = Number(box.getAttribute('data-tkk'));
+  if(!(i >= 0 && i < TK.doors.length)) return;
+  TK.doors[i].keyed = !!box.checked;
+  tkSave(); tkSheetDraw();
+}
+function tkSheetOut(how){
+  var say = function(m){ var el = $('#tkSheetSay'); if(el) el.innerHTML = m; };
+  if(how === 'print'){
+    /* ONE print routine (FIX151): OPS's printPaper_ prints the sheet alone; the
+       phone app brings its own printPaper_ (takeoff-site/build.js) */
+    if(typeof printPaper_ === 'function' && printPaper_('#tkSheet')) return;
+    say('This would not print - use Copy as text.');
+    return;
+  }
+  var text = tkSheetText(tkSheet(TK.house, TK.doors));
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ say('<b>Copied.</b> Paste it into a note beside Esti-Mate.'); })
+      .catch(function(){ say('Would not copy - use Print instead.'); });
+    return;
+  }
+  say('Would not copy - use Print instead.');
+}
+function tkFillInputs(){
+  var h = TK.house, val = function(id, v){ var el = $('#' + id); if(el) el.value = v === null || v === undefined ? '' : v; };
+  val('tk_builder', h.builder); val('tk_job', h.job); val('tk_addr', h.addr); val('tk_date', h.date);
+  var d = TK.cur, m = d.meas || {};
+  val('tk_room', d.room); val('tk_mw', m.w ? tkFrac(m.w) : ''); val('tk_mh', m.h ? tkFrac(m.h) : '');
+  tkMeasSay();
+}
+function tkMeasSay(){
+  var el = $('#tkMeasSay'); if(!el) return;
+  var d = TK.cur, m = d.meas || {}, bits = [];
+  if(m.w) bits.push(tkWidthFor(m.w, d.type).why);
+  if(m.h) bits.push(tkHeightFor(m.h).why);
+  el.innerHTML = bits.join('<br>');
+}
+function tkOpen(){
+  if(typeof EST !== 'undefined' && EST.mode && EST.mode !== 'estimate') return;
+  tkLoad(); tkBuild();
+  var p = $('#tkPanel'); if(!p) return;
+  p.hidden = false;
+  try { document.body.style.overflow = 'hidden'; } catch(e){}
+  TK.last = TK.done ? 'These doors were put on an estimate ' + esc(TK.done) + '. <b>Start over</b> for the next house.' : '';
+  tkPaint(); tkFillInputs();
+}
+function tkClose(){
+  var p = $('#tkPanel'); if(p) p.hidden = true;
+  try { document.body.style.overflow = ''; } catch(e){}
+  tkSave();
+}
+/* Add the door being built - or put back the one being fixed. */
+function tkAdd(){
+  var d = TK.cur;
+  if(tkMissing(d)) return false;
+  var others = TK.doors.filter(function(x, i){ return i !== TK.editAt; });
+  var copy = JSON.parse(JSON.stringify(d));
+  copy.keyed = false;   /* FIX169: a new, copied or fixed door is not keyed into Codel yet */
+  if(TK.editAt < 0) copy.room = tkRoomName(copy.room, others);
+  if(TK.editAt >= 0 && TK.editAt <= TK.doors.length){ TK.doors.splice(TK.editAt, 0, copy); TK.editAt = -1; }
+  else TK.doors.push(copy);
+  TK.last = 'Added <b>' + esc(copy.room || 'a door') + '</b> &mdash; ' + esc(tkDoorText(TK.house, copy)) + '. Next door.';
+  TK.cur = tkBlankDoor(TK.house);
+  tkSave(); tkPaint(); tkFillInputs();
+  var top = $('#tkDoor'); if(top && top.scrollIntoView) try { top.scrollIntoView({ block:'start' }); } catch(e){}
+  return true;
+}
+function tkPick(g, v){
+  var h = TK.house, d = TK.cur;
+  TK.last = '';
+  if(g === 'material') h.material = v;
+  else if(g === 'style'){ h.style = v; h.styleOther = ''; }
+  else if(g === 'hheight'){ h.height = Number(v); if(!d.w) d.h = Number(v); }
+  else if(g === 'hjamb'){ h.jamb = v; if(!d.w) tkJambPut(d, v); }
+  else if(g === 'hinge'){ h.hinge = v; h.hingeOther = ''; }
+  else if(g === 'room'){ d.room = v; var r = $('#tk_room'); if(r) r.value = v; }
+  else if(g === 'type'){
+    d.type = v;
+    if(d.w && !tkWidthBy(Number(d.w), v)) d.w = null;
+    if(!tkNeedsHand(v)) d.hand = '';
+    if(d.meas && d.meas.w){ var sw = tkWidthFor(d.meas.w, v).w; if(sw) d.w = sw.i; }
+  }
+  else if(g === 'w'){ d.w = Number(v); tkSave(); if(tkAdd()) return; }
+  else if(g === 'hand'){ d.hand = v; tkSave(); if(tkAdd()) return; }
+  else if(g === 'h') d.h = Number(v);
+  else if(g === 'jamb'){
+    tkJambPut(d, v);
+    if(v === 'custom'){ tkPaint(); var c = $('#tk_jambc'); if(c) try { c.focus(); } catch(e){} tkSave(); return; }
+  }
+  tkSave(); tkPaint();
+  if(g === 'type') tkMeasSay();
+}
+/* A reading lands in a box: the door picks itself where it can. */
+function tkMeasure(input){
+  var k = input.getAttribute('data-m'), n = tkInches(input.value), d = TK.cur;
+  var odd = tkOddReading(k, n, input.value);
+  if(odd) n = null;
+  if(k !== 'w' && k !== 'h') return;
+  d.meas = d.meas || { w:null, h:null };
+  d.meas[k] = n;
+  if(n !== null){
+    if(k === 'w'){ var w = tkWidthFor(n, d.type).w; if(w) d.w = w.i; }
+    if(k === 'h'){ var hh = tkHeightFor(n).h; if(hh) d.h = hh.i; }
+  }
+  tkSave(); tkPaint(); tkMeasSay();
+  var bad = String(input.value || '').trim() && n === null;
+  if(bad){
+    var el = $('#tkMeasSay');
+    var why = odd ? '<b>' + esc(input.value) + '</b> is ' + odd + ' &mdash; if the laser is on metres or feet, the unit has to come with the number, like 0.851 m. Nothing was picked.'
+                  : 'Could not read <b>' + esc(input.value) + '</b> &mdash; type it like 33 1/2.';
+    if(el) el.innerHTML = why + (el.innerHTML ? '<br>' + el.innerHTML : '');
+  }
+}
+function tkAction(a, btn){
+  var h = TK.house;
+  if(a === 'close'){ tkClose(); return; }
+  if(a === 'house'){ h.set = false; tkSave(); tkPaint(); return; }
+  if(a === 'start'){
+    if(!tkStyleOf(h)){ var hs = $('#tkHouseSay'); if(hs) hs.innerHTML = 'Pick the <b>style</b> first.'; return; }
+    /* a door not started yet takes the house's height and jamb - the way to
+       move to the basement's 6/8 is Change, pick 6/8, Start the doors */
+    h.set = true; if(!TK.cur.w){ TK.cur.h = Number(h.height); tkJambPut(TK.cur, h.jamb); }
+    tkSave(); tkPaint(); return;
+  }
+  if(a === 'import' || a === 'impx'){
+    var ib = $('#tkImp'); if(!ib) return;
+    ib.hidden = a === 'impx';
+    var say = $('#tkImpSay'); if(say) say.innerHTML = '';
+    if(!ib.hidden){ var ta = $('#tk_imp'); if(ta) try { ta.focus(); } catch(e){} if(ib.scrollIntoView) try { ib.scrollIntoView({ block:'start' }); } catch(e){} }
+    return;
+  }
+  if(a === 'impgo'){ tkImportGo(btn); return; }
+  if(a === 'sheet' || a === 'sheethide'){
+    var shx = $('#tkSheet'); if(!shx) return;
+    shx.hidden = a === 'sheethide' || !TK.doors.length;
+    if(!shx.hidden){ tkSheetDraw(); if(shx.scrollIntoView) try { shx.scrollIntoView({ block:'start' }); } catch(e){} }
+    return;
+  }
+  if(a === 'sheetprint' || a === 'sheetcopy'){ tkSheetOut(a === 'sheetprint' ? 'print' : 'copy'); return; }
+  if(a === 'send'){ tkSendShow(); return; }
+  if(a === 'copy' || a === 'share'){ tkSendOut(a); return; }
+  if(a === 'same' || a === 'mirror'){
+    var last = TK.doors[TK.doors.length - 1];
+    if(!last){ TK.last = 'No door yet to copy.'; tkPaint(); return; }
+    var c = JSON.parse(JSON.stringify(last));
+    c.meas = { w:null, h:null };
+    if(a === 'mirror' && tkNeedsHand(c.type)) c.hand = c.hand === 'L' ? 'R' : 'L';
+    c.room = tkRoomName(last.room.replace(/\s+\d+$/, ''), TK.doors);
+    TK.cur = c; TK.editAt = -1; tkAdd(); return;
+  }
+  if(a === 'undo'){
+    if(!TK.doors.length) return;
+    TK.cur = TK.doors.pop(); TK.editAt = -1;
+    TK.last = 'Took off the last door &mdash; it is back here to change, or tap Close to leave it off.';
+    tkSave(); tkPaint(); tkFillInputs(); return;
+  }
+  if(a === 'fix' || a === 'del'){
+    var i = Number(btn.getAttribute('data-i'));
+    if(!(i >= 0 && i < TK.doors.length)) return;
+    if(a === 'del'){
+      if(btn.getAttribute('data-armed') !== '1'){ btn.setAttribute('data-armed', '1'); btn.textContent = 'Sure?';
+        setTimeout(function(){ if(btn){ btn.removeAttribute('data-armed'); btn.textContent = 'Remove'; } }, 4000); return; }
+      TK.doors.splice(i, 1); TK.last = 'Door removed.';
+    } else {
+      TK.cur = TK.doors.splice(i, 1)[0]; TK.editAt = i;
+      TK.last = 'Fixing door ' + (i + 1) + ' &mdash; change it, and the tap that finishes it puts it back.';
+      tkFillInputs();
+      var dd = $('#tkDoor'); if(dd && dd.scrollIntoView) try { dd.scrollIntoView({ block:'start' }); } catch(e){}
+    }
+    tkSave(); tkPaint(); return;
+  }
+  if(a === 'over'){
+    if(btn.getAttribute('data-armed') !== '1'){ btn.setAttribute('data-armed', '1'); btn.textContent = 'Clear every door?';
+      setTimeout(function(){ if(btn){ btn.removeAttribute('data-armed'); btn.textContent = 'Start over'; } }, 4000); return; }
+    var keep = { material:h.material, style:h.style, styleOther:h.styleOther, height:h.height, jamb:h.jamb, hinge:h.hinge, hingeOther:h.hingeOther };
+    TK.house = Object.assign(tkBlankHouse(), keep); TK.doors = []; TK.editAt = -1; TK.done = ''; TK.last = '';
+    TK.cur = tkBlankDoor(TK.house);
+    var sb = $('#tkSend'); if(sb) sb.hidden = true;
+    btn.removeAttribute('data-armed'); btn.textContent = 'Start over';
+    tkSave(); tkPaint(); tkFillInputs(); return;
+  }
+  if(a === 'finish') tkFinish();
+}
+/* FIX168, OPS side: the doors pasted from the phone app become this
+   takeoff. Doors already here are only replaced on a second press. */
+function tkImportGo(btn){
+  var ta = $('#tk_imp'), say = $('#tkImpSay');
+  var r = tkImportText(ta ? ta.value : '');
+  if(!r.ok){ if(say) say.innerHTML = '<b>Not loaded.</b> ' + esc(r.why); return; }
+  if(TK.doors.length && btn && btn.getAttribute('data-armed') !== '1'){
+    btn.setAttribute('data-armed', '1'); btn.textContent = 'Replace the ' + TK.doors.length + (TK.doors.length === 1 ? ' door' : ' doors') + ' here?';
+    if(say) say.innerHTML = 'There is already a takeoff here. Press again to put the ' + r.doors.length + ' from the phone in its place.';
+    setTimeout(function(){ if(btn){ btn.removeAttribute('data-armed'); btn.textContent = 'Load these doors'; } }, 5000);
+    return;
+  }
+  if(btn){ btn.removeAttribute('data-armed'); btn.textContent = 'Load these doors'; }
+  TK.house = Object.assign(tkBlankHouse(), r.house, { set:true });
+  TK.doors = r.doors; TK.editAt = -1; TK.done = '';
+  TK.cur = tkBlankDoor(TK.house);
+  TK.last = 'Loaded <b>' + r.doors.length + (r.doors.length === 1 ? ' door' : ' doors') + '</b> from the phone app &mdash; check them, then <b>Put them on the estimate</b>.';
+  if(ta) ta.value = '';
+  var ib = $('#tkImp'); if(ib) ib.hidden = true;
+  tkSave(); tkPaint(); tkFillInputs();
+  var lb = $('#tkListBox'); if(lb && lb.scrollIntoView) try { lb.scrollIntoView({ block:'start' }); } catch(e){}
+}
+/* FIX168, phone side: show the text to send. Nothing leaves the phone until
+   he presses Copy or Share - and the doors stay until Start over. */
+function tkSendShow(){
+  if(!TK.doors.length) return;
+  var sb = $('#tkSend'), ta = $('#tk_send'), say = $('#tkSendSay'), sh = $('#tkShare');
+  if(!sb || !ta) return;
+  ta.value = tkExportText(TK.house, TK.doors);
+  sb.hidden = false;
+  if(sh) sh.hidden = !(typeof navigator !== 'undefined' && navigator.share);
+  if(say) say.innerHTML = TK.doors.length + (TK.doors.length === 1 ? ' door' : ' doors') + ' ready to send.';
+  if(sb.scrollIntoView) try { sb.scrollIntoView({ block:'start' }); } catch(e){}
+}
+function tkSendOut(how){
+  var ta = $('#tk_send'), say = $('#tkSendSay'); if(!ta) return;
+  var text = ta.value || tkExportText(TK.house, TK.doors);
+  var done = function(msg){ if(say) say.innerHTML = msg; };
+  var byHand = function(){
+    try { ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); } catch(e){}
+    done('The phone would not copy it on its own - it is selected: press <b>Copy</b> on the phone’s menu.');
+  };
+  if(how === 'share' && navigator.share){
+    navigator.share({ title:'House takeoff ' + (TK.house.job || ''), text:text })
+      .then(function(){ done('Shared. Paste it into OPS &rsaquo; House takeoff &rsaquo; From the phone app.'); })
+      .catch(function(){ done('Not shared.'); });
+    return;
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text)
+      .then(function(){ done('<b>Copied.</b> In OPS: Estimates &rsaquo; Build an estimate &rsaquo; House takeoff &rsaquo; From the phone app, and paste.'); })
+      .catch(byHand);
+    return;
+  }
+  byHand();
+}
+/* The doors onto the estimate on the screen: one unpriced line a door, the
+   builder, job and address into boxes that are empty (never over what he
+   typed), and the whole takeoff into the internal Notes. Nothing is saved
+   until he presses Save estimate. */
+function tkFinish(){
+  if(!TK.doors.length) return;
+  if(typeof EST === 'undefined' || EST.mode !== 'estimate'){ TK.last = 'Open <b>Build an estimate</b> first.'; tkPaint(); return; }
+  var h = TK.house;
+  var put = function(id, v){
+    var el = $('#' + id); if(!el || !v || String(el.value || '').trim()) return;
+    el.value = v;
+    try { el.dispatchEvent(new Event('input', { bubbles:true })); el.dispatchEvent(new Event('change', { bubbles:true })); } catch(e){}
+  };
+  put('e_customer', h.builder); put('e_jobname', h.job); put('e_jobaddr', h.addr);
+  TK.doors.forEach(function(d){ estAddLine(tkLine(h, d)); });
+  var notes = $('#e_notes');
+  if(notes){ notes.value = (String(notes.value || '').trim() ? String(notes.value).replace(/\s+$/, '') + '\n\n' : '') + tkSummary(h, TK.doors);
+    try { notes.dispatchEvent(new Event('input', { bubbles:true })); } catch(e){} }
+  EST.dirty = true;
+  var n = TK.doors.length;
+  TK.done = (typeof isoDate === 'function' ? isoDate(new Date()) : '') + ' ' + (new Date()).toTimeString().slice(0, 5);
+  tkClose();
+  var box = codelBox();
+  if(box) box.innerHTML = '<div class="savedbox"><h4>' + n + (n === 1 ? ' door' : ' doors') + ' from the house takeoff are on the estimate</h4>' +
+    '<p>They are <b>not priced yet</b> &mdash; each line carries Codel’s part number and the room, so the list can go to Codel as it is. ' +
+    'Save it as a Draft. When Codel’s quote comes back, <b>Import quote</b>: every door is checked against the takeoff, and the ones that match come off so Codel’s priced lines take their place.</p>' +
+    '<p>The whole takeoff, with the measurements, is in <b>Notes</b> (internal &mdash; never printed). It cannot be sent or approved while a takeoff door is on it.</p></div>';
+  if(typeof renderEstLines === 'function') renderEstLines();
+  if(typeof renderEstPaper === 'function') try { renderEstPaper(); } catch(e){}
+  if(box && box.scrollIntoView) try { box.scrollIntoView({ block:'center' }); } catch(e){}
+}
+
+/* After a Codel import: the check, said under what was read. A door taken
+   off stays on the list marked "taken off" - checking again without it would
+   call its Codel line "extra". */
+function tkCheckHtml(res){
+  if(!res || !res.takeoff) return '';
+  var tag = function(r){
+    if(r.gone) return '<span class="muted">taken off</span>';
+    return r.status === 'ok' ? '<span class="tkok">matches</span>' : r.status === 'diff' ? '<span class="tkbad">differs</span>' :
+           r.status === 'missing' ? '<span class="tkbad">missing</span>' : '<span class="tkbad">extra</span>';
+  };
+  var okN = res.rows.filter(function(r){ return r.status === 'ok' && r.t && !r.gone; }).length;
+  var left = res.rows.filter(function(r){ return r.t && !r.gone; }).length;
+  return '<div class="savedbox ' + (res.flagged ? 'warn' : '') + ' tkcheck"><h4>Checked against the house takeoff &mdash; ' +
+    res.ok + ' of ' + res.takeoff + (res.takeoff === 1 ? ' door matches' : ' doors match') + '</h4>' +
+    (res.flagged ? '<p><b>' + res.flagged + (res.flagged === 1 ? ' thing to look at' : ' things to look at') + '.</b> Nothing was changed &mdash; you decide.</p>'
+                 : '<p>Every door on Codel’s quote is a door you took off the house.</p>') +
+    '<table><tbody>' + res.rows.map(function(r, i){
+      var who = r.t ? tkLineFacts(r.t) : tkLineFacts(r.c);
+      return '<tr><td>' + tag(r) + '</td><td><b>' + esc(r.room || 'No room') + '</b> ' + esc(who.code) +
+             (r.why ? '<br><span class="muted">' + esc(r.why) + '</span>' : '') + '</td><td>' +
+             (r.t && !r.gone ? '<button type="button" class="chipbtn" data-tko="' + i + '">' + (r.status === 'ok' ? 'Take it off'
+                : r.status === 'missing' ? 'Not needed &mdash; take it off' : 'Codel’s is right &mdash; take it off') + '</button>' : '') +
+             '</td></tr>';
+    }).join('') + '</tbody></table>' +
+    (okN ? '<p style="margin-top:9px"><button type="button" class="btn-primary" data-tko="ok">Take off the ' + okN +
+           (okN === 1 ? ' takeoff door that matches' : ' takeoff doors that match') + '</button> &mdash; Codel’s priced lines stay.</p>' : '') +
+    (!left ? '<p style="margin-top:9px"><b>Every takeoff door is off.</b> Codel’s priced lines are what is on the estimate now; the takeoff itself stays in Notes.</p>' : '') +
+    '</div>';
+}
+function tkDrawCheck(){
+  var box = codelBox(); if(!box) return;
+  var old = box.querySelector('.tkcheck'); if(old && old.parentNode) old.parentNode.removeChild(old);
+  box.insertAdjacentHTML('beforeend', tkCheckHtml(TK.check));
+}
+function tkAfterImport(){
+  if(typeof EST === 'undefined' || EST.mode !== 'estimate') return;
+  if(!EST.lines.some(function(L){ return L && L.source === 'Takeoff'; })) return;
+  TK.check = tkCheck(EST.lines);
+  tkDrawCheck();
+}
+/* Take takeoff lines off - only the takeoff's own lines, only on his press. */
+function tkTakeOff(which){
+  var res = TK.check; if(!res) return;
+  var rows = which === 'ok' ? res.rows.filter(function(r){ return r.status === 'ok' && r.t && !r.gone; })
+                            : [res.rows[Number(which)]].filter(function(r){ return r && r.t && !r.gone; });
+  if(!rows.length) return;
+  var gone = rows.map(function(r){ return r.t; });
+  EST.lines = EST.lines.filter(function(L){ return gone.indexOf(L) === -1 || L.source !== 'Takeoff'; });
+  rows.forEach(function(r){ r.gone = true; });
+  EST.dirty = true;
+  if(typeof renderEstLines === 'function') renderEstLines();
+  if(typeof renderEstPaper === 'function') try { renderEstPaper(); } catch(e){}
+  tkDrawCheck();
+}
+function tkDocClick(ev){
+  var t = ev.target;
+  if(!t || !t.closest) return;
+  if(t.closest('#tkOpen')){ tkOpen(); return; }
+  var ko = t.closest('[data-tko]');
+  if(ko && ko.closest('#estCodelBox')){ tkTakeOff(ko.getAttribute('data-tko')); return; }
+  var p = t.closest('#tkPanel'); if(!p) return;
+  if(t.matches && t.matches('input[data-tkk]')){ tkSheetKey(t); return; }
+  var chip = t.closest('.tkchip');
+  if(chip){ tkPick(chip.getAttribute('data-g'), chip.getAttribute('data-v')); return; }
+  var act = t.closest('[data-tka]');
+  if(act) tkAction(act.getAttribute('data-tka'), act);
+}
+function tkDocInput(ev){
+  var t = ev.target; if(!t || !t.closest || !t.closest('#tkPanel')) return;
+  var h = TK.house, id = t.id;
+  if(id === 'tk_builder') h.builder = t.value; else if(id === 'tk_job') h.job = t.value;
+  else if(id === 'tk_addr') h.addr = t.value; else if(id === 'tk_date') h.date = t.value;
+  else if(id === 'tk_styleother'){ h.styleOther = t.value; }
+  else if(id === 'tk_hingeother'){ h.hingeOther = t.value; }
+  else if(id === 'tk_room') TK.cur.room = t.value;
+  else if(id === 'tk_jambc'){ var c = tkInches(t.value); TK.cur.jamb = 'custom'; TK.cur.jambC = c; }
+  else if(t.getAttribute('data-m')){
+    /* the tape types a character at a time - read it once it has stopped */
+    clearTimeout(t.__tkT); t.__tkT = setTimeout(function(){ tkMeasure(t); }, 450); return;
+  }
+  tkSave();
+}
+function tkDocKey(ev){
+  var t = ev.target; if(!t || !t.getAttribute || !t.closest || !t.closest('#tkPanel')) return;
+  if(ev.key !== 'Enter') return;
+  ev.preventDefault();
+  if(t.getAttribute('data-m')){
+    clearTimeout(t.__tkT); tkMeasure(t);
+    var next = { w:'tk_mh' }[t.getAttribute('data-m')];
+    var nx = next && $('#' + next); if(nx) try { nx.focus(); } catch(e){}
+    else try { t.blur(); } catch(e){}
+  } else if(t.id === 'tk_styleother' || t.id === 'tk_hingeother' || t.id === 'tk_jambc'){ tkPaint(); }
+}
+document.addEventListener('click', tkDocClick);
+document.addEventListener('input', tkDocInput);
+document.addEventListener('keydown', tkDocKey);
+/* TK-PHONE-END */
+/* ---- the phone app's own start-up (takeoff-site/build.js) ---- */
+/* FIX169: the phone's printPaper_ - OPS has its own; this one prints the page
+   with everything but the asked-for part put away (the body.tkprint CSS). */
+function printPaper_(id){
+  if(!$(id)) return false;
+  var off = function(){ try { document.body.classList.remove('tkprint'); } catch(e){} };
+  try { document.body.classList.add('tkprint'); } catch(e){}
+  try { window.addEventListener('afterprint', off, { once:true }); } catch(e){}
+  try { window.print(); } catch(e){ off(); return false; }
+  setTimeout(off, 60000);
+  return true;
+}
+tkOpen();
+function tkNetSay(){ var el = $('#tkNet'); if(el) el.textContent = navigator.onLine ? '' : 'No signal - it all still works'; }
+window.addEventListener('online', tkNetSay); window.addEventListener('offline', tkNetSay); tkNetSay();
+try { if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+})();
+</script>
+</body>
+</html>
