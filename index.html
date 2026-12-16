@@ -70,6 +70,8 @@ button[disabled]{opacity:.45;cursor:default}
 .tklist li .tkmeta{display:block;color:var(--ink-3);font-size:12.5px}
 .tklist li button{margin:4px 6px 0 0}
 .tklist li.tkfixing{background:var(--line-2);border-radius:8px;padding-left:8px}
+.tkhouses li.tkcurrent{background:var(--line-2);border-radius:8px;padding-left:8px}
+#tkHouses h4 .chipbtn{margin-left:8px}
 .tksubmit{margin:10px 0 14px}
 .tksubmit .btn-primary{min-width:160px}
 .tkfoot{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;gap:10px;justify-content:center;
@@ -923,7 +925,7 @@ var TK_HOUSE_KEYS = ['builder', 'job', 'addr', 'date', 'material', 'style', 'sty
 /* PURE. The takeoff as text to paste into OPS: a heading line, then one line
    of JSON carrying how many doors there are, so a paste that was cut short is
    caught rather than loaded short. */
-function tkExportText(house, doors){
+function tkExportText(house, doors, phoneId){
   var h = {};
   TK_HOUSE_KEYS.forEach(function(k){ h[k] = house && house[k] !== undefined ? house[k] : ''; });
   var ds = (doors || []).map(function(d){
@@ -932,7 +934,9 @@ function tkExportText(house, doors){
              closet:d.type === 'closet' ? (d.closet || '') : '', track:tkClosetOf(d) === 'bypass' ? (d.track || '') : '',
              meas:{ w:m.w === undefined ? null : m.w, h:m.h === undefined ? null : m.h } };
   });
-  return TK_SEND_HEAD + '\n' + JSON.stringify({ n:ds.length, house:h, doors:ds });
+  var o = { n:ds.length, house:h, doors:ds };
+  if(phoneId) o.phoneId = String(phoneId);   /* FIX173: the phone's name for the house - a second send updates its row */
+  return TK_SEND_HEAD + '\n' + JSON.stringify(o);
 }
 /* PURE. Read what was pasted. Every door is checked against the same lists
    the buttons draw from; one that does not fit refuses the WHOLE paste and
@@ -998,16 +1002,184 @@ function tkImportText(text){
     d.meas = { w:mw, h:mh };
     doors.push(d);
   }
-  return { ok:true, house:h, doors:doors };
+  /* FIX173: the phone's name for the house - only a plain one is taken */
+  var pid = /^[A-Za-z0-9-]{4,40}$/.test(String(o.phoneId || '')) ? String(o.phoneId) : '';
+  return { ok:true, house:h, doors:doors, phoneId:pid };
 }
 
 /* ---- state, kept on the phone so a lost signal or a reload loses nothing ---- */
-var TK = { house:tkBlankHouse(), doors:[], cur:null, editAt:-1, done:'', built:false, check:null, last:'' };
+var TK = { house:tkBlankHouse(), doors:[], cur:null, editAt:-1, done:'', built:false, check:null, last:'',
+           /* FIX173 - the running list of houses: id is the row on the sheet's Takeoffs tab (OPS),
+              lid names the house on the phone and travels with it (phoneId), sent is when the phone sent it */
+           id:'', lid:'', sent:'', list:[], listOk:false, listSay:'', showDone:false, saveSig:'', saveT:null };
+var TK_LIST_KEY = 'gops.takeoff.list.v1';   /* FIX173: the phone's houses */
 TK.cur = tkBlankDoor(TK.house);
 function tkSave(){
-  try { localStorage.setItem(TK_KEY, JSON.stringify({ house:TK.house, doors:TK.doors, cur:TK.cur, editAt:TK.editAt, done:TK.done, fixIn:true })); }
+  if(!TK.lid) TK.lid = tkNewLid();
+  try { localStorage.setItem(TK_KEY, JSON.stringify({ house:TK.house, doors:TK.doors, cur:TK.cur, editAt:TK.editAt, done:TK.done, fixIn:true,
+                                                       id:TK.id, lid:TK.lid, sent:TK.sent })); }
   catch(e){}
   tkPipPaint();
+  /* FIX173: every change keeps the house on the list - the phone's own list, or the sheet's */
+  if(TK_ON_PHONE) tkPhonePut(); else tkSheetSoon();
+}
+/* FIX173: a name for a house that nothing else has - travels with it as phoneId */
+function tkNewLid(){ return 'h' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+/* PURE. FIX173 - a house worth keeping on a list: it has doors, or a builder or job typed. */
+function tkHouseWorth(house, doors){
+  return !!((doors && doors.length) || String((house && house.builder) || '').trim() || String((house && house.job) || '').trim());
+}
+/* PURE. FIX173 - the phone's list with this house put in (or taken out when it
+   is not worth keeping), newest first. Each entry: lid, house, doors, sent, updated. */
+function tkPhoneMerge(list, entry){
+  var out = (Array.isArray(list) ? list : []).filter(function(x){ return x && x.lid && x.lid !== entry.lid; });
+  if(tkHouseWorth(entry.house, entry.doors)) out.push(entry);
+  out.sort(function(a, b){ return String(b.updated || '') < String(a.updated || '') ? -1 : String(b.updated || '') > String(a.updated || '') ? 1 : 0; });
+  return out;
+}
+function tkPhoneGet(){
+  try { var v = JSON.parse(localStorage.getItem(TK_LIST_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch(e){ return []; }
+}
+function tkPhoneSet(list){ try { localStorage.setItem(TK_LIST_KEY, JSON.stringify(list)); } catch(e){} }
+/* the house on screen into the phone's list - every save */
+function tkPhonePut(){
+  if(!TK.lid) return;
+  var now = new Date(), stamp = (typeof isoDate === 'function' ? isoDate(now) : '') + ' ' + now.toTimeString().slice(0, 8);
+  tkPhoneSet(tkPhoneMerge(tkPhoneGet(), { lid:TK.lid, house:TK.house, doors:TK.doors, sent:TK.sent || '', updated:stamp }));
+}
+/* PURE. FIX173 - what the list shows, the same shape for the phone's houses and the sheet's rows */
+function tkHouseRows(list, onPhone, currentKey, showDone){
+  return (list || []).map(function(x){
+    var h = onPhone ? (x.house || {}) : x, doors = onPhone ? (x.doors || []) : null;
+    var n = onPhone ? doors.length : Number(x.doors) || 0;
+    var keyed = onPhone ? doors.filter(function(d){ return d && d.keyed; }).length : Number(x.keyed) || 0;
+    var done = !onPhone && x.status === 'Done';
+    var note = onPhone ? (x.sent ? 'sent ' + x.sent : 'not sent yet')
+                       : (done ? 'done' : x.onEstimate ? 'on an estimate ' + x.onEstimate : 'open');
+    return { key:onPhone ? x.lid : x.id, id:onPhone ? '' : x.id, job:String(h.job || '').trim() || 'No job name', builder:String(h.builder || '').trim(),
+             date:String(h.date || ''), doors:n, keyed:keyed, note:note, done:done, current:(onPhone ? x.lid : x.id) === currentKey };
+  }).filter(function(r){ return showDone || !r.done || r.current; });
+}
+/* FIX173: the ONE door to the server. The phone app's page carries no server
+   code (fix168test E9 - a public page); OPS hands this block its runner,
+   TK_SRV_OPS, from outside the block. On the phone there is none. */
+function tkSrvRun(fn, arg, ok, bad){
+  var run = (typeof TK_SRV_OPS === 'function') ? TK_SRV_OPS : null;
+  if(TK_ON_PHONE || !run){ if(bad) bad({ message:'not connected to OPS' }); return false; }
+  run(fn, arg, ok || function(){}, bad || function(){});
+  return true;
+}
+/* OPS: save the house to the sheet's list a moment after the last change */
+function tkSheetSoon(){
+  if(TK_ON_PHONE) return;
+  clearTimeout(TK.saveT);
+  TK.saveT = setTimeout(function(){ tkSheetSave(); }, 1200);
+}
+function tkSheetSig(){ return JSON.stringify([TK.house, TK.doors]); }
+function tkSheetSave(then){
+  if(TK_ON_PHONE || !TK.doors.length || typeof TK_SRV_OPS !== 'function'){ if(then) then(true); return; }
+  var sig = tkSheetSig();
+  if(sig === TK.saveSig && TK.id){ if(then) then(true); return; }
+  tkSrvRun('saveTakeoff', { id:TK.id, phoneId:TK.lid, house:TK.house, doors:TK.doors, replace:true }, function(r){
+    if(r && r.ok){
+      TK.id = r.id; TK.saveSig = sig;
+      TK.listSay = (r.created ? 'Put on the list as ' : 'Saved on the list as ') + '<b>' + esc(r.id) + '</b>.';
+      try { localStorage.setItem(TK_KEY, JSON.stringify({ house:TK.house, doors:TK.doors, cur:TK.cur, editAt:TK.editAt, done:TK.done, fixIn:true, id:TK.id, lid:TK.lid, sent:TK.sent })); } catch(e){}
+      tkListLoad();
+      if(then) then(true);
+    } else {
+      TK.listSay = '<b>Not saved to the list.</b> ' + esc((r && r.error) || 'No answer from the sheet.') + ' It tries again with the next change.';
+      tkHousesPaint();
+      if(then) then(false);
+    }
+  }, function(e){
+    TK.listSay = '<b>Not saved to the list</b> - ' + esc(e && e.message ? e.message : 'no connection') + '. It tries again with the next change.';
+    tkHousesPaint();
+    if(then) then(false);
+  });
+}
+/* OPS: the sheet's list */
+function tkListLoad(){
+  if(TK_ON_PHONE){ tkHousesPaint(); return; }
+  tkSrvRun('listTakeoffs', undefined, function(r){
+    if(r && r.ok){ TK.list = r.takeoffs || []; TK.listOk = true; }
+    else TK.listSay = '<b>The list could not be read.</b> ' + esc((r && r.error) || '');
+    tkHousesPaint();
+  }, function(e){ TK.listSay = '<b>The list could not be read</b> - ' + esc(e && e.message ? e.message : 'no connection') + '.'; tkHousesPaint(); });
+}
+/* the list on the screen */
+function tkHousesPaint(){
+  var el = $('#tkHouseList'); if(!el) return;
+  var src = TK_ON_PHONE ? tkPhoneGet() : TK.list;
+  var rows = tkHouseRows(src, TK_ON_PHONE, TK_ON_PHONE ? TK.lid : TK.id, TK.showDone);
+  var n = $('#tkHousesN'); if(n) n.textContent = rows.length ? '(' + rows.length + ')' : '';
+  var say = $('#tkHousesSay');
+  if(say) say.innerHTML = TK.listSay || (rows.length ? '' : (TK_ON_PHONE ? 'Each house you start stays here until you remove it.' :
+                          TK.listOk ? 'No takeoffs on the list yet - each house is put on it as soon as it has a door.' : 'Reading the list&hellip;'));
+  var sd = $('#tkShowDone'); if(sd){ sd.hidden = TK_ON_PHONE; sd.textContent = TK.showDone ? 'Hide done' : 'Show done'; }
+  el.innerHTML = rows.map(function(r){
+    return '<li' + (r.current ? ' class="tkcurrent"' : '') + '><b>' + esc(r.job) + '</b>' + (r.builder ? ' &middot; ' + esc(r.builder) : '') +
+      '<span class="tkmeta">' + (r.id ? esc(r.id) + ' &middot; ' : '') + esc(r.date || '') + ' &middot; ' + r.doors + (r.doors === 1 ? ' door' : ' doors') +
+      (r.keyed ? ' &middot; ' + r.keyed + ' of ' + r.doors + ' keyed' : '') + ' &middot; ' + esc(r.note) + (r.current ? ' &middot; <em>on screen</em>' : '') + '</span>' +
+      (r.current ? '' : '<button type="button" class="chipbtn" data-tka="openhouse" data-k="' + esc(r.key) + '">Open</button>') +
+      (TK_ON_PHONE ? (r.current ? '' : '<button type="button" class="chipbtn" data-tka="removehouse" data-k="' + esc(r.key) + '">Remove from phone</button>')
+                   : '<button type="button" class="chipbtn" data-tka="' + (r.done ? 'undonehouse' : 'donehouse') + '" data-k="' + esc(r.key) + '">' + (r.done ? 'Back to open' : 'Done') + '</button>') +
+      '</li>';
+  }).join('');
+}
+/* open another house - never over a door half done, never before this one is kept */
+function tkOpenHouse(key){
+  var held = tkOpenDoor(TK.editAt, TK.cur, TK.doors.length);
+  if(held){ TK.last = held; tkPaint(); return; }
+  var put = function(house, doors, extra){
+    TK.house = Object.assign(tkBlankHouse(), house || {}, { set:true });
+    TK.doors = (doors || []).map(function(x){ if(x && x.type === 'closet' && x.closet === undefined) x.closet = 'hinged'; return x; });
+    TK.editAt = -1; TK.cur = tkBlankDoor(TK.house);
+    TK.id = extra.id || ''; TK.lid = extra.lid || tkNewLid(); TK.sent = extra.sent || ''; TK.done = extra.done || '';
+    TK.saveSig = extra.id ? tkSheetSig() : '';
+    TK.last = 'Opened <b>' + esc(TK.house.job || 'the house') + '</b> &mdash; ' + TK.doors.length + (TK.doors.length === 1 ? ' door' : ' doors') + '.';
+    var sb = $('#tkSend'); if(sb) sb.hidden = true;
+    var sh = $('#tkSheet'); if(sh) sh.hidden = true;
+    tkSave(); tkPaint(); tkFillInputs();
+    var top = $('#tkHouse'); if(top && top.scrollIntoView) try { top.scrollIntoView({ block:'start' }); } catch(e){}
+  };
+  if(TK_ON_PHONE){
+    tkPhonePut();
+    var x = tkPhoneGet().filter(function(e){ return e.lid === key; })[0];
+    if(!x){ TK.listSay = 'That house is not on this phone any more.'; tkHousesPaint(); return; }
+    put(x.house, x.doors, { lid:x.lid, sent:x.sent });
+    return;
+  }
+  TK.listSay = 'Opening ' + esc(key) + '&hellip;'; tkHousesPaint();
+  tkSheetSave(function(kept){
+    if(!kept && TK.doors.length){ TK.listSay = '<b>The house on screen is not on the list yet</b>, so nothing else was opened - it would be lost.'; tkHousesPaint(); return; }
+    tkSrvRun('getTakeoff', key, function(r){
+      if(!r || !r.ok){ TK.listSay = '<b>Not opened.</b> ' + esc((r && r.error) || ''); tkHousesPaint(); return; }
+      TK.listSay = '';
+      put(r.house, r.doors, { id:r.id, lid:r.phoneId, done:r.onEstimate });
+    }, function(e){ TK.listSay = '<b>Not opened</b> - ' + esc(e && e.message ? e.message : 'no connection') + '.'; tkHousesPaint(); });
+  });
+}
+/* a new house - the one on screen stays on the list */
+function tkNewHouse(){
+  var held = tkOpenDoor(TK.editAt, TK.cur, TK.doors.length);
+  if(held){ TK.last = held; tkPaint(); return; }
+  var go = function(){
+    var h = TK.house;
+    var keep = { material:h.material, style:h.style, styleOther:h.styleOther, height:h.height, jamb:h.jamb, hinge:h.hinge, hingeOther:h.hingeOther };
+    TK.house = Object.assign(tkBlankHouse(), keep); TK.doors = []; TK.editAt = -1; TK.done = ''; TK.last = '';
+    TK.id = ''; TK.lid = tkNewLid(); TK.sent = ''; TK.saveSig = '';
+    TK.cur = tkBlankDoor(TK.house);
+    var sb = $('#tkSend'); if(sb) sb.hidden = true;
+    var sh = $('#tkSheet'); if(sh) sh.hidden = true;
+    tkSave(); tkPaint(); tkFillInputs();
+    var top = $('#tkHouse'); if(top && top.scrollIntoView) try { top.scrollIntoView({ block:'start' }); } catch(e){}
+  };
+  if(TK_ON_PHONE){ tkPhonePut(); go(); return; }
+  tkSheetSave(function(kept){
+    if(!kept && TK.doors.length){ TK.listSay = '<b>The house on screen is not on the list yet</b>, so a new one was not started - it would be lost.'; tkHousesPaint(); return; }
+    go();
+  });
 }
 /* FIX172: the Takeoff tab's pip - how many doors the saved takeoff holds */
 function tkPipPaint(){
@@ -1025,6 +1197,7 @@ function tkLoad(){
       TK.cur = s.cur || tkBlankDoor(TK.house);
       TK.editAt = Number(s.editAt) >= 0 ? Number(s.editAt) : -1;
       TK.done = s.done || '';
+      TK.id = String(s.id || ''); TK.lid = String(s.lid || ''); TK.sent = String(s.sent || '');   /* FIX173 */
       /* FIX172: a closet pair saved before FIX172 was a hinged pair - it stays one */
       TK.doors.forEach(function(x){ if(x && x.type === 'closet' && x.closet === undefined) x.closet = 'hinged'; });
       if(TK.cur && TK.cur.type === 'closet' && TK.cur.closet === undefined) TK.cur.closet = 'hinged';
@@ -1052,6 +1225,10 @@ function tkBuild(){
                    : '<button type="button" class="chipbtn tkclose" data-tka="import" id="tkImpBtn">From the phone app</button>' +
                      '<button type="button" class="chipbtn" data-tka="close">Close</button>') + '</div>' +
     '<div class="tkbody">' +
+    '<section id="tkHouses"><h4>' + (TK_ON_PHONE ? 'Houses on this phone' : 'Takeoffs') + ' <span class="fcount" id="tkHousesN"></span>' +
+      '<button type="button" class="chipbtn" data-tka="newhouse" id="tkNewHouse">New house</button>' +
+      '<button type="button" class="chipbtn" data-tka="showdone" id="tkShowDone"' + (TK_ON_PHONE ? ' hidden' : '') + '>Show done</button></h4>' +
+      '<p class="tksay" id="tkHousesSay"></p><ol class="tklist tkhouses" id="tkHouseList"></ol></section>' +
     (TK_ON_PHONE ? '' :
     '<section id="tkImp" hidden><h4>From the phone app</h4>' +
       '<p class="tksay">On the phone app press <b>Send to OPS</b>, then <b>Copy</b> (or Share it to yourself). Paste it here.</p>' +
@@ -1102,8 +1279,8 @@ function tkBuild(){
     '<section id="tkSheet" class="tksheet" hidden></section>' +
     (TK_ON_PHONE ?
     '<section id="tkSend" hidden><h4>Send to OPS</h4>' +
-      '<p class="tksay">Copy this, open OPS when you have signal &mdash; <b>Estimates &rsaquo; Build an estimate &rsaquo; House takeoff &rsaquo; From the phone app</b> &mdash; and paste it. ' +
-      'Or Share it to yourself and paste it on the computer. The doors stay here until you press Start over.</p>' +
+      '<p class="tksay">Copy this, open OPS when you have signal &mdash; <b>the Takeoff tab &rsaquo; From the phone app</b> &mdash; and paste it. ' +
+      'Or Share it to yourself and paste it on the computer. The house stays on this phone until you remove it from the list.</p>' +
       '<div class="tksend"><textarea id="tk_send" readonly spellcheck="false"></textarea>' +
       '<div class="frow"><button type="button" class="btn-primary" data-tka="copy">Copy</button>' +
       '<button type="button" class="chipbtn" data-tka="share" id="tkShare">Share</button></div></div>' +
@@ -1111,7 +1288,7 @@ function tkBuild(){
     '</div>' +
     '<div class="tkfoot">' + (TK_ON_PHONE ? '<button type="button" class="btn-primary" data-tka="send" id="tkFinish">Send to OPS</button>'
                                           : '<button type="button" class="btn-primary" data-tka="finish" id="tkFinish">Put them on the estimate</button>') +
-      '<button type="button" class="chipbtn" data-tka="over" id="tkOver">Start over</button></div>';
+      '<button type="button" class="chipbtn" data-tka="newhouse" id="tkOver">New house</button></div>';
   TK.built = true;
 }
 /* The room buttons only - lit for each word in the name. Called by tkPaint
@@ -1146,6 +1323,7 @@ function tkPaint(){
           '<br>' + esc(tkMatName(h.material)) + ' ' + esc(tkStyleOf(h)) + ' &middot; ' + (tkHeightBy(Number(h.height)) || {}).l +
           ' &middot; ' + esc(h.jamb) + ' jamb &middot; ' + esc(tkHingeOf(h)) + ' hinges'; }
   tkRoomPaint();
+  tkHousesPaint();   /* FIX173 */
   set('tkg_type', TK_TYPES.map(function(t){ return tkChip('type', t.c, esc(t.l), d.type === t.c); }).join(''));
   var sw = tkWidthFor(d.meas && d.meas.w, d.type).w;
   set('tkg_w', tkWidthList(d.type).map(function(x){
@@ -1257,8 +1435,10 @@ function tkOpen(force){
   var p = $('#tkPanel'); if(!p) return;
   p.hidden = false;
   try { document.body.style.overflow = 'hidden'; } catch(e){}
-  TK.last = TK.done ? 'These doors were put on an estimate ' + esc(TK.done) + '. <b>Start over</b> for the next house.' : '';
+  TK.last = TK.done ? 'These doors were put on an estimate ' + esc(TK.done) + '. <b>New house</b> for the next one.' : '';
   tkPaint(); tkFillInputs();
+  tkListLoad();   /* FIX173 */
+  if(!TK_ON_PHONE && TK.doors.length) tkSheetSoon();   /* a house from before the list goes onto it */
 }
 function tkClose(){
   var p = $('#tkPanel'); if(p) p.hidden = true;
@@ -1425,15 +1605,28 @@ function tkAction(a, btn){
     }
     tkSave(); tkPaint(); return;
   }
-  if(a === 'over'){
-    if(btn.getAttribute('data-armed') !== '1'){ btn.setAttribute('data-armed', '1'); btn.textContent = 'Clear every door?';
-      setTimeout(function(){ if(btn){ btn.removeAttribute('data-armed'); btn.textContent = 'Start over'; } }, 4000); return; }
-    var keep = { material:h.material, style:h.style, styleOther:h.styleOther, height:h.height, jamb:h.jamb, hinge:h.hinge, hingeOther:h.hingeOther };
-    TK.house = Object.assign(tkBlankHouse(), keep); TK.doors = []; TK.editAt = -1; TK.done = ''; TK.last = '';
-    TK.cur = tkBlankDoor(TK.house);
-    var sb = $('#tkSend'); if(sb) sb.hidden = true;
-    btn.removeAttribute('data-armed'); btn.textContent = 'Start over';
-    tkSave(); tkPaint(); tkFillInputs(); return;
+  /* FIX173: Start over is New house - the house on screen stays on the list */
+  if(a === 'newhouse' || a === 'over'){ tkNewHouse(); return; }
+  if(a === 'openhouse'){ tkOpenHouse(btn.getAttribute('data-k')); return; }
+  if(a === 'showdone'){ TK.showDone = !TK.showDone; tkHousesPaint(); return; }
+  if(a === 'donehouse' || a === 'undonehouse'){
+    var did = btn.getAttribute('data-k');
+    if(TK_ON_PHONE) return;
+    tkSrvRun('setTakeoffStatus', { id:did, status:a === 'donehouse' ? 'Done' : 'Open' }, function(r){
+      TK.listSay = r && r.ok ? esc(did) + (a === 'donehouse' ? ' put away as done - <b>Show done</b> brings it back.' : ' is open again.') : '<b>Not changed.</b> ' + esc((r && r.error) || '');
+      tkListLoad();
+    }, function(e){ TK.listSay = '<b>Not changed</b> - ' + esc(e && e.message ? e.message : 'no connection') + '.'; tkHousesPaint(); });
+    return;
+  }
+  if(a === 'removehouse'){
+    var rk = btn.getAttribute('data-k');
+    var rx = tkPhoneGet().filter(function(e){ return e.lid === rk; })[0];
+    if(btn.getAttribute('data-armed') !== '1'){
+      btn.setAttribute('data-armed', '1'); btn.textContent = rx && !rx.sent ? 'Not sent yet - remove it?' : 'Sure?';
+      setTimeout(function(){ if(btn){ btn.removeAttribute('data-armed'); btn.textContent = 'Remove from phone'; } }, 4000); return;
+    }
+    tkPhoneSet(tkPhoneGet().filter(function(e){ return e.lid !== rk; }));
+    TK.listSay = 'Removed from this phone.'; tkHousesPaint(); return;
   }
   if(a === 'finish') tkFinish();
 }
@@ -1443,17 +1636,28 @@ function tkImportGo(btn){
   var ta = $('#tk_imp'), say = $('#tkImpSay');
   var r = tkImportText(ta ? ta.value : '');
   if(!r.ok){ if(say) say.innerHTML = '<b>Not loaded.</b> ' + esc(r.why); return; }
-  if(TK.doors.length && btn && btn.getAttribute('data-armed') !== '1'){
-    btn.setAttribute('data-armed', '1'); btn.textContent = 'Replace the ' + TK.doors.length + (TK.doors.length === 1 ? ' door' : ' doors') + ' here?';
-    if(say) say.innerHTML = 'There is already a takeoff here. Press again to put the ' + r.doors.length + ' from the phone in its place.';
+  /* FIX173: a house from the phone goes onto the list as a house of its own. The
+     same phone house sent again is the one exception - it updates its row, on
+     the second press. A house on screen that never reached the list is not
+     replaced without a second press either. */
+  var held = tkOpenDoor(TK.editAt, TK.cur, TK.doors.length);
+  if(held){ if(say) say.innerHTML = '<b>Not loaded.</b> ' + held; return; }
+  var same = r.phoneId ? (TK.list || []).filter(function(x){ return x.phoneId === r.phoneId; })[0] : null;
+  var unkept = TK.doors.length && !TK.id;
+  if((same || unkept) && btn && btn.getAttribute('data-armed') !== '1'){
+    btn.setAttribute('data-armed', '1'); btn.textContent = same ? 'Update ' + same.id + '?' : 'Replace the ' + TK.doors.length + (TK.doors.length === 1 ? ' door' : ' doors') + ' here?';
+    if(say) say.innerHTML = same ? 'This house is already on the list as <b>' + esc(same.id) + '</b> (' + same.doors + (same.doors === 1 ? ' door' : ' doors') + '). Press again to put the phone&rsquo;s ' + r.doors.length + ' in its place.'
+                                 : 'The house on screen is not on the list yet. Press again to put the ' + r.doors.length + ' from the phone in its place.';
     setTimeout(function(){ if(btn){ btn.removeAttribute('data-armed'); btn.textContent = 'Load these doors'; } }, 5000);
     return;
   }
   if(btn){ btn.removeAttribute('data-armed'); btn.textContent = 'Load these doors'; }
   TK.house = Object.assign(tkBlankHouse(), r.house, { set:true });
   TK.doors = r.doors; TK.editAt = -1; TK.done = '';
+  TK.id = same ? same.id : ''; TK.lid = r.phoneId || tkNewLid(); TK.sent = ''; TK.saveSig = '';
   TK.cur = tkBlankDoor(TK.house);
-  TK.last = 'Loaded <b>' + r.doors.length + (r.doors.length === 1 ? ' door' : ' doors') + '</b> from the phone app &mdash; check them, then <b>Put them on the estimate</b>.';
+  TK.last = 'Loaded <b>' + r.doors.length + (r.doors.length === 1 ? ' door' : ' doors') + '</b> from the phone app' + (same ? ' into ' + esc(same.id) : '') +
+            ' &mdash; it goes on the list; check them, then <b>Put them on the estimate</b>.';
   if(ta) ta.value = '';
   var ib = $('#tkImp'); if(ib) ib.hidden = true;
   tkSave(); tkPaint(); tkFillInputs();
@@ -1465,7 +1669,8 @@ function tkSendShow(){
   if(!TK.doors.length) return;
   var sb = $('#tkSend'), ta = $('#tk_send'), say = $('#tkSendSay'), sh = $('#tkShare');
   if(!sb || !ta) return;
-  ta.value = tkExportText(TK.house, TK.doors);
+  if(!TK.lid) TK.lid = tkNewLid();
+  ta.value = tkExportText(TK.house, TK.doors, TK.lid);
   sb.hidden = false;
   if(sh) sh.hidden = !(typeof navigator !== 'undefined' && navigator.share);
   if(say) say.innerHTML = TK.doors.length + (TK.doors.length === 1 ? ' door' : ' doors') + ' ready to send.';
@@ -1473,8 +1678,9 @@ function tkSendShow(){
 }
 function tkSendOut(how){
   var ta = $('#tk_send'), say = $('#tkSendSay'); if(!ta) return;
-  var text = ta.value || tkExportText(TK.house, TK.doors);
-  var done = function(msg){ if(say) say.innerHTML = msg; };
+  var text = ta.value || tkExportText(TK.house, TK.doors, TK.lid);
+  /* FIX173: a house copied or shared is marked sent on the phone's list */
+  var done = function(msg){ if(say) say.innerHTML = msg; if(/^<b>Copied\.<\/b>|^Shared\./.test(msg)){ TK.sent = (typeof isoDate === 'function' ? isoDate(new Date()) : 'yes'); tkSave(); tkHousesPaint(); } };
   var byHand = function(){
     try { ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); } catch(e){}
     done('The phone would not copy it on its own - it is selected: press <b>Copy</b> on the phone’s menu.');
@@ -1487,7 +1693,7 @@ function tkSendOut(how){
   }
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text)
-      .then(function(){ done('<b>Copied.</b> In OPS: Estimates &rsaquo; Build an estimate &rsaquo; House takeoff &rsaquo; From the phone app, and paste.'); })
+      .then(function(){ done('<b>Copied.</b> In OPS: the Takeoff tab &rsaquo; From the phone app, and paste.'); })
       .catch(byHand);
     return;
   }
@@ -1514,6 +1720,11 @@ function tkFinish(){
   EST.dirty = true;
   var n = TK.doors.length;
   TK.done = (typeof isoDate === 'function' ? isoDate(new Date()) : '') + ' ' + (new Date()).toTimeString().slice(0, 5);
+  /* FIX173: the list says this house went on an estimate */
+  var doneAt = TK.done;
+  tkSheetSave(function(kept){
+    if(kept && TK.id) tkSrvRun('setTakeoffStatus', { id:TK.id, onEstimate:doneAt }, function(){ tkListLoad(); });
+  });
   tkClose();
   var box = codelBox();
   if(box) box.innerHTML = '<div class="savedbox"><h4>' + n + (n === 1 ? ' door' : ' doors') + ' from the house takeoff are on the estimate</h4>' +
