@@ -943,7 +943,9 @@ function tkExportText(house, doors, phoneId){
   });
   var o = { n:ds.length, house:h, doors:ds };
   if(phoneId) o.phoneId = String(phoneId);   /* FIX173: the phone's name for the house - a second send updates its row */
-  return TK_SEND_HEAD + '\n' + JSON.stringify(o);
+  /* FIX177: no spaces at all on the doors line - a mail program can only wrap a line at a
+     space, so an emailed takeoff arrives whole. JSON reads \u0020 back as a space. */
+  return TK_SEND_HEAD + '\n' + JSON.stringify(o).replace(/ /g, '\\u0020');
 }
 /* PURE. Read what was pasted. Every door is checked against the same lists
    the buttons draw from; one that does not fit refuses the WHOLE paste and
@@ -1233,7 +1235,7 @@ function tkBuild(){
       '<p class="tksay" id="tkHousesSay"></p><ol class="tklist tkhouses" id="tkHouseList"></ol></section>' +
     (TK_ON_PHONE ? '' :
     '<section id="tkImp" hidden><h4>From the phone app</h4>' +
-      '<p class="tksay">On the phone app press <b>Send to OPS</b>, then <b>Copy</b> (or Share it to yourself). Paste it here.</p>' +
+      '<p class="tksay">On the phone app press <b>Send to OPS</b>, then <b>Copy</b>, and paste it here. If you emailed it, <b>Check email</b> on All takeoffs brings it in without pasting.</p>' +
       '<div class="tksend"><textarea id="tk_imp" autocomplete="off" spellcheck="false" placeholder="GRAVITY HOUSE TAKEOFF 1 ..."></textarea>' +
       '<div class="frow"><button type="button" class="btn-primary" data-tka="impgo" id="tkImpGo">Load these doors</button>' +
       '<button type="button" class="chipbtn" data-tka="impx">Cancel</button></div></div>' +
@@ -1281,8 +1283,9 @@ function tkBuild(){
     '<section id="tkSheet" class="tksheet" hidden></section>' +
     (TK_ON_PHONE ?
     '<section id="tkSend" hidden><h4>Send to OPS</h4>' +
-      '<p class="tksay">Copy this, open OPS when you have signal &mdash; <b>the Takeoff tab &rsaquo; From the phone app</b> &mdash; and paste it. ' +
-      'Or Share it to yourself and paste it on the computer. The house stays on this phone until you remove it from the list.</p>' +
+      '<p class="tksay"><b>Share</b> it by email to your Gravity inbox &mdash; with no signal the email app holds it and sends it when there is. ' +
+      'Then in OPS: <b>the Takeoff tab &rsaquo; All takeoffs &rsaquo; Check email</b>. Or <b>Copy</b> it and paste it in OPS &rsaquo; From the phone app. ' +
+      'The house stays on this phone until you remove it from the list.</p>' +
       '<div class="tksend"><textarea id="tk_send" readonly spellcheck="false"></textarea>' +
       '<div class="frow"><button type="button" class="btn-primary" data-tka="copy">Copy</button>' +
       '<button type="button" class="chipbtn" data-tka="share" id="tkShare">Share</button></div></div>' +
@@ -1690,7 +1693,7 @@ function tkSendOut(how){
   };
   if(how === 'share' && navigator.share){
     navigator.share({ title:'House takeoff ' + (TK.house.job || ''), text:text })
-      .then(function(){ done('Shared. Paste it into OPS &rsaquo; House takeoff &rsaquo; From the phone app.'); })
+      .then(function(){ done('Shared. If it went by email to your Gravity inbox: OPS &rsaquo; the Takeoff tab &rsaquo; All takeoffs &rsaquo; <b>Check email</b>.'); })
       .catch(function(){ done('Not shared.'); });
     return;
   }
