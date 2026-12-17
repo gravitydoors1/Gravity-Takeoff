@@ -1026,7 +1026,6 @@ function tkSave(){
   try { localStorage.setItem(TK_KEY, JSON.stringify({ house:TK.house, doors:TK.doors, cur:TK.cur, editAt:TK.editAt, done:TK.done, fixIn:true,
                                                        id:TK.id, lid:TK.lid, sent:TK.sent })); }
   catch(e){}
-  tkPipPaint();
   /* FIX173: every change keeps the house on the list - the phone's own list, or the sheet's */
   if(TK_ON_PHONE) tkPhonePut(); else tkSheetSoon();
 }
@@ -1190,13 +1189,6 @@ function tkNewHouse(){
     if(!kept && TK.doors.length){ TK.listSay = '<b>The house on screen is not on the list yet</b>, so a new one was not started - it would be lost.'; tkHousesPaint(); return; }
     go();
   });
-}
-/* FIX172: the Takeoff tab's pip - how many doors the saved takeoff holds */
-function tkPipPaint(){
-  var p = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('tkPip') : null;
-  if(!p) return;
-  var n = TK.doors ? TK.doors.length : 0;
-  p.hidden = !n; p.textContent = n ? String(n) : '';
 }
 function tkLoad(){
   try {
@@ -1841,7 +1833,7 @@ function tkDocKey(ev){
     else try { t.blur(); } catch(e){}
   } else if(t.id === 'tk_styleother' || t.id === 'tk_hingeother' || t.id === 'tk_jambc'){ tkPaint(); }
 }
-try { tkLoad(); tkPipPaint(); } catch(e){}   /* FIX172: the Takeoff tab's pip from the start */
+try { tkLoad(); } catch(e){}   /* the saved takeoff, read once at the start (FIX172; FIX176 took the tab's number away) */
 document.addEventListener('click', tkDocClick);
 document.addEventListener('input', tkDocInput);
 document.addEventListener('keydown', tkDocKey);
